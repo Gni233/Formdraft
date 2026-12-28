@@ -2,6 +2,7 @@
 !*/
 !*.py
 !*.tsv
+!examples/plates/*.png
 !*.md
 !*.gd
 !*.godot

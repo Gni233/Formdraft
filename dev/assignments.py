@@ -1,0 +1,85 @@
+"""First-build obligations. Keys describe regions, not file counts or style scores."""
+import csv
+from pathlib import Path
+
+# Each line has one question that changes the first construction decision.
+# The support cards contain parameter, manufacture, joint and return evidence.
+TASKS = {
+    'whole': [
+        ('design.intent','交付尺度下什么决定角色身份？分出主要形状、特殊构件与识别符号。'),
+        ('design.reference','哪些是原图、补图和自定设计？检查朝向、镜头、生成输入和矛盾。'),
+        ('body.ratio','量同身高的肩袖、腰与下段横宽，另记肩峰可见性、头身与肩髋位置。')],
+    'body': [
+        ('body.stance','足底、膝髋、胸廓、耳点沿重力线怎样排列？'),
+        ('body.shoulder','锁骨到肩峰的斜率、三角肌转向和袖窿边界分别在哪里？'),
+        ('body.back','肩胛、脊沟、腰背及骨盆的正负形怎样接续？'),
+        ('body.knee','大腿、膝、胫骨与小腿的转折如何在侧、正、斜面对应？'),
+        ('body.foot','脚踝、脚弓、前掌与跟骨如何支承鞋底？')],
+    'hands': [
+        ('body.forearm','在左右前臂各画桡尺侧，旋前旋后怎样过渡到腕口？'),
+        ('body.palm','辨清两手的角色左右、掌背、腕点、食小指根和掌弓。'),
+        ('body.thumb','拇根是否起自桡侧？第一掌骨、虎口与对掌面如何转向？'),
+        ('body.web','标每个指蹼深度和指根弓，查掌指是否真的接起来。'),
+        ('body.fingers','四指各节如何从近到远弯向指腹？留正面与端视。'),
+        ('body.nail','甲床、指腹和指尖的方向是否互相支持？轻屈再复位。')],
+    'face': [
+        ('head.vault','区分发量、颅顶与额顶，正侧和横截怎样共同定头型？'),
+        ('head.cheek','从眶外到颏尖画完整颊弧，再用斜向截面塑造转面。'),
+        ('head.mandible','去颈查低层侧颌退出点与颏宽，检验侧影和颈根。'),
+        ('head.ear','耳根、耳廓、耳甲及后皮怎样接入颅侧？'),
+        ('face.ala','标鼻根、鼻尖、鼻翼转向及遮挡，不把暗孔当高度。'),
+        ('face.corner','唇峰、闭缝、下唇中段、嘴角如何接到口腔内壁？')],
+    'eyes': [
+        ('eye.axis','读头姿、眼轴、眼距及眼表与颅面关系，先选结构。'),
+        ('eye.fissure','两眦与上下睑分别画连续曲线，量倾角和尾裂。'),
+        ('eye.margin','横纵各切一刀，分清眼白、睑返、折层与后方支承。'),
+        ('eye.upperlash','标睫毛根线弧度、分束与尾端，区分描线和实体。'),
+        ('eye.iris','虹膜外环、瞳孔、遮挡、亮斑和眼白有哪些分层？'),
+        ('eye.brow','眉头到眉尾如何随眉弓绕向颞侧？')],
+    'hair': [
+        ('hair.scalp','标发际、头皮覆盖和耳窗，撤掉主发束查露底。'),
+        ('hair.part','分缝、旋心、根部起向和冠部体积如何组织？'),
+        ('hair.lock','逐个影响剪影与遮挡的主束量根、走向、宽厚、分叉和尾尖。'),
+        ('hair.fork','子束如何接母束，靠近发根时怎样避免独立漂起？'),
+        ('hair.nape','后脑分层、后颈与领口转头时如何避让？')],
+    'outfit': [
+        ('garment.pattern','按穿着次序分片，量前后纵料、松量、接缝和开合。'),
+        ('garment.collar','衣领如何承托在肩颈上？检查翻边、内衬与锁骨。'),
+        ('garment.sleeve','袖山、袖窿、袖口截面如何连接，转肘后哪侧堆褶？'),
+        ('garment.hem','下摆层叠、折返、布厚和动态余量怎样分配？'),
+        ('garment.button','逐件区分结构扣、纹样、编织、交错和实际锚点。'),
+        ('garment.shoe','鞋面、底、跟座、踝口与脚趾分别怎样接合？')],
+    'skin': [
+        ('look.tone','取一块皮肤本身的亮面和暗面，和发、布分材质复看。'),
+        ('look.roughness','同机位换光，观察高光的宽度、碎度与移动。'),
+        ('look.fabric','织纹、刺绣、金属和皮革在使用尺寸能分清吗？')],
+    'expression': [
+        ('rig.lids','闭眼由睑缘遮盖还是眼层变形？看半闭与叠加视线。'),
+        ('rig.gaze','四向视线、瞳孔和反光如何保持层次与相位？'),
+        ('rig.visemes','试元音、眉口组合、互斥与归零，分别复看原生和导出。')],
+    'motion': [
+        ('rig.skeleton','统一单位、姿态、骨轴与身体版本，保留绑定前后的锚点。'),
+        ('rig.attachment','查袖边、饰物与身体的共同挂点，抬臂并检查中间态。'),
+        ('rig.secondary','检查发、衣、附件及邻接部件的相对运动、受限与回稳。'),
+        ('rig.delivery','冷开原生和重读交换件，实测同一控制的响应与复位。')]
+}
+EXTRAS = {
+    'horn':(('龙角','兽角','鹿角','horns','antler'), '量角根接面、轴线、横截收尖、分岔、鳞序和前后倾。'),
+    'wing':(('翅膀','翅翼','双翼','翼膜','wings','wing root'), '分可见翼膜和推定翼根，画支骨、翼尖、支承和穿衣开口。'),
+    'tail':(('尾巴','尾鳍','尾根','龙尾','长尾','尾弯','尾口','tail'), '画尾轴、逐站截面、腹背滚转、鳞列、末端、根部承托及穿衣口。'),
+    'badge':(('纹章','徽章','标志','编结','绳结','徽记','logo','emblem'),'按身份辨识度分解线股、负形、前后遮挡和附件固定。')
+}
+
+
+def propose(brief):
+    s = brief.lower()
+    return {k:[('custom.'+k,q)] for k,(terms,q) in EXTRAS.items() if any(t in s for t in terms)}
+
+
+def cards():
+    result = {}
+    for path in sorted(Path(__file__).with_name('parts').glob('*.tsv')):
+        with path.open(encoding='utf-8-sig') as f:
+            for row in csv.DictReader(f, delimiter='\t'):
+                result[row['id']] = row
+    return result

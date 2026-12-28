@@ -4,10 +4,11 @@
 
 **给自己的 AI**　打开 [AGENTS.md](AGENTS.md) 和 [SKILL.md](SKILL.md)，把委托放在下面这段话后面。
 
-> 请按 Formdraft 完成角色。先独立读题，查相应的专业条目，画辅助线，再把形态判断接进第一版。保留能继续修改的工程、对照图和未解决的部分。演示前告诉我，我可以随时叫停。
+> 请按 Formdraft 和原委托完成新角色。先执行 cw.py next，按可用权限组织制作与独立复核。两遍独立读题后，逐项打开原创测绘图册，用本题图实测再首造。做完可编辑工程、同尺度复测和原生重读。按 status 的结果继续处理未完项。演示前先告诉我，我可以随时叫停。
 
 | 入口 | 用途 |
 |---|---|
+| [给执行 AI 的原创图册](examples/plates/README.md) | 全身、脸型、睫线、头发、服装、掌背和动态等 16 张图，区分实作与构造示意 |
 | [制作流程](PROCESS.md) | 接题、测绘、首造、复测、交付与演示 |
 | [专业条目](dev/parts) · [选型与退回条件](dev/study_decisions.tsv) | 按组成、形态、制作、接合和验收检索 11 组共 240 项 |
 | [原生样例](examples/build.py) · [表情控制](examples/head/signals.py) | 原创银杏记录员，分开的身体、发、服装与面部构造代码 |
@@ -22,9 +23,11 @@
 python -m venv .venv
 # Windows PowerShell 先运行 .\.venv\Scripts\Activate.ps1，Unix 先运行 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -X utf8 cw.py study 眼睑
+python -X utf8 cw.py next --work work/one
 python -X utf8 cw.py start --work work/one --brief "为植物园设计一位成年记录员，短发，衣服可换"
 ```
+
+创建目录后按 [制作流程](PROCESS.md) 组织人手、独立读图、认领专项。`python -X utf8 cw.py examples hands` 可单独查掌背示例。`map` 在工件内生成带图层的离线测绘页，`map 专项 --compare` 用两点对齐参考、改前、改后。宿主可将 `status --json` 的退出码和 `can_finish` 作为交付条件。
 
 只想研究原生构造，可在干净进程生成独立样例。输出目录必须尚不存在。
 
@@ -36,4 +39,4 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P examples
 
 ### For agents and artists
 
-Read [AGENTS.md](AGENTS.md), [SKILL.md](SKILL.md) and [PROCESS.md](PROCESS.md). Use UTF-8. Keep original inputs private. Build a new character from the brief, document evidence and uncertainties, deliver editable sources, and announce the optional preview before launch. Respect a stop request immediately. This is an early, unvalidated integration. See [license](LICENSE) and [third-party notices](NOTICE.md).
+Read [AGENTS.md](AGENTS.md), [SKILL.md](SKILL.md) and [PROCESS.md](PROCESS.md). After two independent observations, open the [original annotated examples](examples/plates/README.md) returned by `next`. Measure the actual design and check `status --json` before delivery. Use UTF-8. Keep original inputs private. Build a new character from the brief, document evidence and uncertainties, deliver editable sources, and announce the optional preview before launch. Respect a stop request immediately. This is an early, unvalidated integration. See [license](LICENSE) and [third-party notices](NOTICE.md).

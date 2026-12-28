@@ -1,0 +1,699 @@
+"""Guided authoring with per-part ownership, evidence and independent decisions."""
+import hashlib
+import json
+import math
+import re
+import shutil
+import struct
+from . import atlas, comparison, plates
+from pathlib import Path
+
+try:
+    from PIL import Image
+except ImportError:
+    Image=None
+import cw as c
+from .assignments import TASKS, propose, cards
+from .observations import (Scene, profile, evidence_points, hand_example,
+                           width_example, compare_widths)
+
+GUIDED = ['team','add-source','claim','submit-survey','inspect-model','review-part',
+          'finish','next','status','flag','resolve','map','measure']
+PROTOCOL = 2
+
+
+def signature(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,
+                                    allow_nan=False).encode()).hexdigest()
+
+
+def local(w, name):
+    p=w/name
+    c.require(not p.is_symlink() and p.resolve().is_relative_to(w),'拒绝外部路径 '+name)
+    return p
+
+
+def save(w,name,data,replace=False):
+    p=local(w,name)
+    c.require(replace or not p.exists(),name+' 已存在，保留旧文件')
+    p.parent.mkdir(parents=True,exist_ok=True)
+    with p.open('w' if replace else 'x',encoding='utf8') as f:
+        json.dump(data,f,indent=2,ensure_ascii=False,allow_nan=False)
+        f.write('\n')
+
+
+def evidence(w,name):
+    c.require(isinstance(name,str) and name.strip(),'缺文件路径')
+    return c.safe(w,name)
+
+
+def load(w,name):
+    return c.read(evidence(w,name))
+
+
+def pic(w,name):
+    c.require(Image is not None,'制作需 Pillow，请先在项目环境按 requirements.txt 安装')
+    p=evidence(w,name)
+    c.valid_image(p)
+    with Image.open(p) as im:
+        return im.size
+
+
+def textfields(data, keys, context):
+    c.require(isinstance(data,dict),context+' 应为对象')
+    for k in keys.split():
+        c.require(c.filled(data.get(k)),context+' 缺 '+k)
+
+
+def key(s):
+    c.require(isinstance(s,str) and re.fullmatch(r'[a-z][a-z0-9_-]{0,47}',s),'专项 ID 请用小写英文、数字或连字符')
+    return s
+
+
+def team(w,a):
+    c.require(c.filled(a.lead),'用 --lead 标明负责人')
+    single = bool(a.solo_reason)
+    if single:
+        c.require(c.filled(a.solo_reason) and not a.reviewer,'单席需记明实际限制，不能冒称已调度团队')
+    else:
+        c.require(c.filled(a.reviewer) and a.lead!=a.reviewer,'安排独立审图者 --reviewer，确实不可用时填 --solo-reason')
+    save(w,'team.json',dict(lead=a.lead,reviewer=a.reviewer or a.lead,solo_reason=a.solo_reason))
+
+
+def crew(w):
+    t=load(w,'team.json')
+    textfields(t,'lead reviewer','team.json')
+    c.require((t['lead']==t['reviewer'] and c.filled(t.get('solo_reason'))) or
+              (t['lead']!=t['reviewer'] and not t.get('solo_reason')),'团队与单席声明冲突')
+    return t
+
+
+def sources(w):
+    b=c.read(c.safe(w,'brief.json'))
+    inputs=dict(b['references'])
+    for name,h in inputs.items():
+        c.require(c.digest(evidence(w,name))==h,'原始参考已变化 '+name)
+    extra=load(w,'sources.json') if (w/'sources.json').exists() else []
+    for item in extra:
+        textfields(item,'origin rights role file hash','补充参考')
+        name=item['file']
+        c.require(name not in inputs and c.digest(evidence(w,name))==item['hash'],'补充来源摘要冲突')
+        if item['role']=='generated':
+            c.require(all(x in inputs for x in item['conditioned_on']),'生成条件图未先登记')
+            c.require(item['conditioned_on'] or c.filled(item.get('text_only_reason')),'记录仅用文字的原因')
+            textfields(item,'difference','生成图偏差')
+        inputs[name]=item['hash']
+    return inputs,extra
+
+
+def add_source(w,a):
+    c.require(not (w/'review.json').exists(),'已冻结，请在独立修订目录纳入新图并重测受影响项')
+    inputs,extra=sources(w)
+    c.require(len(a.ref)==1,'每次只登记一份 --ref')
+    p=Path(a.ref[0]).resolve(strict=True)
+    c.valid_image(p)
+    with Image.open(p) as im:
+        suffix={'JPEG':'.jpg','PNG':'.png','WEBP':'.webp'}.get(im.format)
+    c.require(suffix,'补充图支持 PNG、JPEG、WebP')
+    h=c.digest(p)
+    name='inputs/source-'+h[:16]+suffix
+    entry=dict(file=name,hash=h,role=a.role,origin=a.origin,rights=a.rights,
+               conditioned_on=a.conditioned_on,text_only_reason=a.text_only_reason,difference=a.difference)
+    textfields(entry,'rights origin role','补充图')
+    c.require(h not in inputs.values(),'该图已登记')
+    if a.role=='generated':
+        c.require(all(x in inputs for x in a.conditioned_on),'列出实际传入的已登记图相对路径')
+        c.require(a.conditioned_on or c.filled(a.text_only_reason),'请说明为何没将获准的图传给生成器')
+        textfields(entry,'difference','生成图与原身份依据的偏差')
+    else:
+        c.require(not a.conditioned_on,'只有生成稿登记生成工具的实际输入')
+    dest=local(w,name)
+    with p.open('rb') as inp, dest.open('xb') as out:
+        shutil.copyfileobj(inp,out)
+    save(w,'sources.json',extra+[entry],replace=True)
+    return name
+
+
+def readings(w):
+    b=c.initial(w)
+    a=evidence(w,'observations/first.md')
+    z=evidence(w,'observations/second.md')
+    texts=[p.read_text(encoding='utf8').strip() for p in (a,z)]
+    c.require(all(c.filled(s) for s in texts) and texts[0]!=texts[1],'需要两次不同的整角观察，单人第二遍换方向核对')
+    return b,texts
+
+
+def open_plan(w,a):
+    crew(w)
+    b,notes=readings(w)
+    all_parts={**TASKS,**propose(b['brief']+'\n'+'\n'.join(notes))}
+    for arg in a.extra:
+        k,_,question=arg.partition('=')
+        c.require(key(k) not in all_parts and c.filled(question),'额外项目用 --extra id=构造问题')
+        all_parts[k]=[('custom.'+k,question)]
+    c.plan(w,tuple(all_parts))
+    for k,items in all_parts.items():
+        focus={code:dict(question=q,source='',path=[],feature='',control='') for code,q in items}
+        packet=dict(view='',scale='',detail='',focus=focus)
+        packet['method']=comparison.first_method(atlas.for_part(k)[0]['id'])
+        if k=='whole':
+            packet.update(widths=width_example(),width_source='',alignment='',tolerance_percent=None)
+        if k=='hands':
+            packet['orientation']={side:dict(visible='',radial_side='',palm_direction='',gesture='') for side in ('L','R')}
+        save(w,'observations/'+k+'.json',packet)
+
+
+def scope(w):
+    plan=load(w,'plan.json')
+    c.require(plan.get('protocol')==PROTOCOL,'旧计划不自动升级。保留原工件，在独立修订目录重新立项。')
+    b,notes=readings(w)
+    c.require(plan['second']==c.digest(w/'observations/second.md'),'复读已改，重新分解任务')
+    required=set(TASKS)|set(propose(b['brief']+'\n'+'\n'.join(notes)))|set(plan['required'])
+    c.require(required<=plan['scope'].keys(),'缺专项 '+str(sorted(required-plan['scope'].keys())))
+    result={}
+    for k,v in plan['scope'].items():
+        key(k)
+        if 'exclude' in v:
+            c.require(k!='whole' and c.filled(v['exclude']) and c.filled(v.get('brief_constraint'))
+                      and v['brief_constraint'] in b['brief'],'排除 '+k+' 必须引用原委托原文')
+        else:
+            result[k]=v
+    return result
+
+
+def claim(w,a):
+    c.require(key(a.query) in scope(w) and c.filled(a.by),'指定专项和 --by')
+    t=crew(w)
+    if t.get('solo_reason'):
+        c.require(a.by==t['lead'],'单席不能代签')
+    else:
+        c.require(a.by!=t['reviewer'],'独立审图者不可认领制作')
+    save(w,'claims/'+a.query+'.json',dict(owner=a.by,part=a.query))
+
+
+def owner(w,k):
+    receipt=load(w,'claims/'+key(k)+'.json')
+    textfields(receipt,'owner','认领记录')
+    c.require(receipt['part']==k,'认领范围不一致')
+    return receipt['owner']
+
+
+def packet(w,k):
+    return load(w,'observations/'+key(k)+'.json')
+
+
+def line_check(w,code,detail,sources_,files):
+    if 'absent' in detail:
+        textfields(detail,'absent source','不适用项 '+code)
+        c.require(detail['source'] in sources_,code+' 请用具体参考或设计图说明为何不适用')
+        return
+    textfields(detail,'source feature control',code)
+    name=detail['source']
+    c.require(name in sources_,code+' 请登记该图为输入，标明真实来历')
+    if name not in files:
+        files[name]=pic(w,name)
+    comparison.trace(code,detail,files[name])
+
+
+def survey(w,k,plan_item):
+    user=owner(w,k)
+    c.validate_item(w,k,plan_item,sources(w)[0])
+    p=packet(w,k)
+    available,extra=sources(w)
+    textfields(p,'view scale detail',k)
+    detail=p['detail']
+    pic(w,detail)
+    guide=plan_item['guide']
+    guide_sha=None if guide=='auto' else c.digest(evidence(w,guide))
+    c.require(c.digest(evidence(w,detail))!=guide_sha,k+' 需要独立的近看证据')
+    expected=TASKS.get(k,[('custom.'+k,'')])
+    focus=p['focus']
+    for code,q in expected:
+        c.require(code in focus,code+' '+q)
+    files={}
+    actual=[]
+    for code,item in focus.items():
+        line_check(w,code,item,available,files)
+        if 'absent' not in item:
+            actual.append(item)
+    c.require(actual,k+' 不可把全部子项写成缺席')
+    if k in ('whole','hands'):
+        required={'whole':['body.ratio'],'hands':['body.palm','body.thumb','body.fingers']}[k]
+        for code in required:
+            c.require('absent' not in focus[code],code+' 是本专项必要构造。遮挡须列设计假设，确实不在委托范围时按范围声明。')
+    how=p['method']
+    textfields(how,'plate focus application',k+' 从示例中选能改变构造的具体方法')
+    c.require(how['plate'] in atlas.NOTES and how['focus'] in focus and 'absent' not in focus[how['focus']],
+              k+' 方法必须落在本题实际测量的子项，指定图册 ID 和 focus 编号')
+    c.require(how['application'].strip() not in {v for row in atlas.NOTES.values() for v in row}
+              and how['application']!=focus[how['focus']].get('question'),k+' 请用本题的实际发现说明如何应用该方法')
+    comparison.calibrate(p,files[focus[how['focus']]['source']])
+    paths=[signature([item['source'],item['path']]) for item in actual]
+    c.require(len(set(paths))==len(paths),k+' 多个子项使用相同路径，需分别测量')
+    if k=='whole':
+        textfields(p,'alignment width_source',k)
+        c.require(p['width_source'] in available,'未登记横宽参考')
+        profile(p['widths'],pic(w,p['width_source']))
+        if 'levels' in p:
+            textfields(p,'level_constraint','局部委托')
+            textfields(p['levels'],'shoulder waist lower','另选的三个同名标记')
+            c.require(p['level_constraint'] in load(w,'brief.json')['brief'] and 'body' not in scope(w),
+                      '只有用户限定范围且明确不做全身时，才能改用局部三带')
+        tol=p['tolerance_percent']
+        c.require(type(tol) in (int,float) and math.isfinite(tol) and 0<=tol<100,
+                  '按本题的像素误差和设计要求给出事前偏差容限，并在 alignment 中解释')
+    if k=='hands':
+        for side in ('L','R'):
+            textfields(p['orientation'][side],'visible radial_side palm_direction gesture','解剖侧 '+side)
+    return signature([user,k,p,plan_item,c.digest(evidence(w,detail)),guide_sha,
+                      {n:available[n] for n in sorted(files)}])
+
+
+def submit(w,a):
+    k=key(a.query)
+    c.require(not (w/'review.json').exists(),'已首造冻结，变更需另存工作目录')
+    c.require(a.by==owner(w,k),'由认领人提交')
+    stamp=survey(w,k,scope(w)[k])
+    board=plates.save_map(w,k,packet(w,k))
+    save(w,'surveys/'+k+'.json',dict(owner=a.by,digest=stamp,board=board),replace=True)
+    return dict(survey=board['file'],review='负责人打开本题图，查取样疏密和遮挡，再决定构造。')
+
+
+def accepted_survey(w,k,item):
+    s=load(w,'surveys/'+k+'.json')
+    c.require(s['owner']==owner(w,k) and s['digest']==survey(w,k,item),k+' 资料变化，需重新提交测绘')
+    plates.verify(w,s['board'])
+    return signature(s)
+
+
+def baseline(w):
+    t=crew(w)
+    topics=scope(w)
+    receipts={k:accepted_survey(w,k,item) for k,item in topics.items()}
+    if not t.get('solo_reason') and len(topics)>1:
+        c.require(any(owner(w,k)!=t['lead'] for k in topics),'没有专业席实际认领，请分派或如实声明单席原因')
+    inputs,extra=sources(w)
+    return dict(team=t,surveys=receipts,source_history=signature([inputs,extra]))
+
+
+def extended_review(w,k):
+    p=packet(w,k)
+    out={'answers':{code:dict(control=v['control'],result='',proof='') for code,v in p['focus'].items()
+                    if 'absent' not in v},'challenge_result':'','rollback_result':'','remeasure':comparison.remeasure()}
+    if k=='whole':
+        out.update(after_widths=width_example(),width_render='',width_explanation='')
+    if k=='hands':
+        out.update(anchors={side:hand_example() for side in ('L','R')},
+                   palm_view='',back_view='',curl_view='',orientation_result='')
+    return out
+
+
+def model(w):
+    native=evidence(w,'output/character.blend')
+    glb=evidence(w,'output/character.glb')
+    with native.open('rb') as f:
+        c.require(f.read(7)==b'BLENDER' and native.stat().st_size>4096,'需要未压缩的原生工程')
+    ids=dict(blend=c.digest(native),glb=c.digest(glb))
+    sc=Scene(glb)
+    topics=scope(w)
+    if 'motion' in topics:
+        c.require(any(x['skin'] for x in sc.summary),'当前场景未找到蒙皮和关节权重属性')
+    if 'expression' in topics:
+        c.require(any(x['shape_targets'] for x in sc.summary),'当前场景未找到坐标形态键')
+    return ids,sc
+
+
+def inspect(w):
+    c.freeze(w,existing=True)
+    ids,sc=model(w)
+    save(w,'evidence/model.json',dict(digests=ids,primitives=sc.summary),replace=True)
+    return dict(digests=ids,primitives=len(sc.summary),details='evidence/model.json')
+
+
+def insured_model(w):
+    ids,sc=model(w)
+    c.require(load(w,'evidence/model.json')==dict(digests=ids,primitives=sc.summary),
+              '模型或读数已改变，请重新 inspect-model 并复核受影响部件')
+    return ids,sc
+
+
+def decision(w,k,r,context):
+    ids,sc=context
+    p=packet(w,k)
+    c.require(r['decision']=='adopt',k+' 还没有采用并复测')
+    textfields(r,'challenge_result rollback_result response protection limit',k)
+    proof={}
+    def image(name):
+        if name not in proof:
+            proof[name]=c.digest(evidence(w,name))
+            return pic(w,name)
+        with Image.open(evidence(w,name)) as im:
+            return im.size
+    for name in ('before','after','other_view'):
+        image(r[name])
+    c.require(len({c.valid_image(evidence(w,r[n])) for n in ('before','after','other_view')})==3,
+              '缺改前、改后和独立角度')
+    images={c.valid_image(evidence(w,v)) for v in sources(w)[0]}
+    c.require(c.valid_image(evidence(w,r['after'])) not in images,k+' 改后图不能直接使用原参考或已登记的设计图')
+    answers=[]
+    for code,x in p['focus'].items():
+        if 'absent' in x:
+            continue
+        item=r['answers'][code]
+        c.require(item.get('control')==x['control'],code+' 没有回答原来的构造项')
+        textfields(item,'result proof',code)
+        image(item['proof'])
+        answers.append(item['result'].strip())
+    c.require(len(answers)==len(set(answers)),k+' 多个子项复用结论，请逐项复查')
+    tracking=comparison.compare(p,r,{n:image(r[n]) for n in ('before','after')})
+    findings={'profile':tracking}
+    questions=[]
+    if tracking['regressions']:
+        questions.append('这些站位比改前偏得更远，请查视角与相邻面 '+str(tracking['regressions']))
+    if k=='whole':
+        size=image(r['width_render'])
+        profile(r['after_widths'],size)
+        results=compare_widths(p['widths'],r['after_widths'])
+        findings['widths']=results
+        outside={zone:d for zone,d in results['change_percent'].items() if abs(d)>p['tolerance_percent']}
+        if outside:
+            questions.append('横宽或比值超出事前容限 '+str(outside))
+        if results['opposite_drift']:
+            questions.append('上、下段外缘偏差反向，请分开检查肩袖与下段，不能统一缩放')
+        if questions:
+            textfields(r,'width_explanation',str(questions))
+    if k=='hands':
+        names=('palm_view','back_view','curl_view')
+        for name in names:
+            image(r[name])
+        c.require(len({c.valid_image(evidence(w,r[n])) for n in names})==3,'要分别复看掌侧、背侧和实际轻屈')
+        for side in ('L','R'):
+            result=sc.hand(side,r['anchors'][side])
+            findings[side]=result
+            c.require(not result['conflicts'],side+' 掌向锚点矛盾。回到自然张手的绑定姿态复核。'+str(result['conflicts']))
+            questions.extend(side+' '+q for q in result['questions'])
+        c.require(r['anchors']['L']!=r['anchors']['R'],'左右手不能直接复制同一组锚点')
+        textfields(r,'orientation_result','按解剖左右说明掌向和轻屈，包括疑点 '+str(questions))
+    return dict(part=k,signature=signature([ids,r,proof,issue_list(w,k),accepted_survey(w,k,scope(w)[k])]),
+                measurements=findings,questions=questions)
+
+
+def review(w,a):
+    t=crew(w)
+    c.require(a.by==t['reviewer'],'由登记的复核人签署，不能用制作席代签')
+    k=key(a.query)
+    c.require(k in scope(w),'未纳入范围')
+    c.freeze(w,existing=True)
+    r=load(w,'review.json')['items'][k]
+    rec=decision(w,k,r,insured_model(w))
+    stamp='comparison/'+k+'.json'
+    if not (w/stamp).exists() or load(w,stamp)['digest']!=compare_digest(w,k,r):
+        return dict(action='read-map',pending=True,**map_part(w,k,True),questions=rec['questions'])
+    board=load(w,stamp)['board']
+    plates.verify(w,board)
+    if not c.filled(a.finding):
+        return dict(action='review',pending=True,**rec)
+    textfields(dict(finding=a.finding),'finding','复核人需说明实际看到的原尺寸局部与反证视角')
+    save(w,'reviews/'+k+'.json',dict(**rec,board=board,reviewer=a.by,finding=a.finding),replace=True)
+    return rec
+
+
+def reviewed(w,k,r,context,reviewer):
+    info=load(w,'reviews/'+k+'.json')
+    textfields(info,'finding','复核意见')
+    plates.verify(w,info['board'])
+    expected=decision(w,k,r,context)
+    c.require(info['reviewer']==reviewer and all(info.get(f)==v for f,v in expected.items()),
+              k+' 数据已改变，需重新复核')
+    return signature(info)
+
+
+def issue(w,a):
+    """Keep a user-reported defect open until the owner and reviewer address that same defect."""
+    k=key(a.query)
+    c.require(k in scope(w),'请选择有效的制作项')
+    t=crew(w)
+    if a.command=='flag':
+        textfields(vars(a),'finding by','记录原问题与报告者')
+        focused=packet(w,k)['focus']
+        c.require(a.focus in focused and 'absent' not in focused[a.focus],'用 --focus 指定要解决的原子项 '+str(list(focused)))
+        prior=issue_list(w,k)
+        tag=signature([a.by,k,a.focus,a.finding,len(prior)])[:14]
+        save(w,'flags/'+tag+'.json',dict(topic=k,focus=a.focus,by=a.by,question=a.finding))
+        return tag
+    c.require(a.by==t['reviewer'] and c.filled(a.finding),'由复核人用 --finding 回答原问题')
+    tag=a.issue
+    c.require(tag and re.fullmatch('[0-9a-f]{14}',tag),'用 --issue 提供原问题编号')
+    name='flags/'+tag+'.json'
+    original=load(w,name)
+    c.require(original['topic']==k,'问题归属与复核部位不同')
+    record=load(w,'review.json')['items'][k]
+    rec=reviewed(w,k,record,insured_model(w),a.by)
+    c.require(correct_answer(original,record,a.proof),'请引用该子项复测时的同一份改后近图，手部须为掌、背或轻屈证据')
+    pic(w,a.proof)
+    save(w,'resolutions/'+tag+'.json',dict(issue=signature(original),review=rec,by=a.by,
+         result=a.finding,proof=a.proof,sha=c.digest(evidence(w,a.proof))),replace=True)
+
+
+def flags(w,decisions):
+    closed={}
+    todo=[]
+    for p in sorted(local(w,'flags').glob('*.json')):
+        value=load(w,'flags/'+p.name)
+        r='resolutions/'+p.name
+        if (w/r).exists():
+            res=load(w,r)
+            if (correct_answer(value,load(w,'review.json')['items'][value['topic']],res['proof'])
+               and res['issue']==signature(value) and res['review']==decisions.get(value['topic'])
+               and res['by']==crew(w)['reviewer'] and c.filled(res['result'])
+               and c.digest(evidence(w,res['proof']))==res['sha']):
+                closed[p.stem]=signature(res)
+                continue
+        todo.append(dict(id=p.stem,**value))
+    return todo,closed
+
+
+def validate_all(w,items):
+    t=crew(w)
+    context=insured_model(w)
+    decisions={k:reviewed(w,k,items[k],context,t['reviewer']) for k in scope(w)}
+    pending,closed=flags(w,decisions)
+    c.require(not pending,'用户或复核人仍有未答问题 '+str(pending))
+    return dict(reviews=decisions,resolved=closed)
+
+
+ERRORS=(struct.error,ValueError,TypeError,KeyError,IndexError,OSError,AttributeError,OverflowError)
+
+
+def status(w,select=''):
+    def step(action,why,**extra):
+        if (w/'flags').is_dir() and 'questions' not in extra:
+            extra['reported']=issue_list(w)
+        if 'part' in extra:
+            extra['open_images']=atlas.for_part(extra['part'])
+            extra['instruction_for_images']='按仓库根目录打开首图与相关辅图。说明本题哪个子项采用了哪种测法，不能把示例当本题证据。'
+        return dict(state='open',can_finish=False,action=action,instruction=why,**extra)
+    if not (w/'brief.json').exists():
+        return step('start','新建每题独立的工作目录，保留原文、授权和输入。')
+    if not (w/'team.json').exists():
+        return step('team','按用户授权和实际能力先调集团队，指定负责人和独立复核人。不能调度时写明限制，仍须分两遍读图。')
+    t=crew(w)
+    if not (w/'observations/first.md').exists():
+        return step('first','负责人先独立查看所有原图或设计意图，保存 observations/first.md。')
+    if not (w/'observations/second.md').exists():
+        return step('second','换观察者独立查漏，单人则换方向读第二遍。记录遗漏、接合与特殊件到 observations/second.md。')
+    if not (w/'plan.json').exists():
+        readings(w)
+        return step('plan','合并两路观察。将目录以外的身份细节与特有结构逐一作为 --extra id=问题 传入。')
+    topics=scope(w)
+    available,_=sources(w)
+    c.require(not select or select in topics,'指定的专项不在当前委托范围 '+str(select))
+    prereq=[]
+    for k,v in topics.items():
+        if not (w/('claims/'+k+'.json')).exists():
+            prereq.append((k,'claim','由具体制作者认领。'))
+            continue
+        if not available:
+            prereq.append((k,'add-source','把实际使用的获准参考或绘制的设计稿登记为可量的图像。'))
+            continue
+        try:
+            if not (w/('surveys/'+k+'.json')).exists():
+                survey(w,k,v)
+                prereq.append((k,'submit-survey','把本专项实际测绘提交给负责人。'))
+            else:
+                accepted_survey(w,k,v)
+        except ERRORS as exc:
+            if (w/'review.json').exists():
+                return step('revision','已冻结的测绘或来源出现变化。恢复原文件，或保留本版另起修订。'+str(exc),part=k)
+            prereq.append((k,'submit-survey',str(exc)))
+    if prereq:
+        k,action,why=next((row for row in prereq if row[0]==select),prereq[0])
+        focus=packet(w,k)['focus']
+        known=cards()
+        guide=[]
+        for code,z in focus.items():
+            card=known.get(code,{})
+            guide.append(dict(id=code,question=z.get('question'),method=card.get('制作','具体说明外部专业依据和造型操作。'),
+                              check=card.get('验收'),protect=card.get('接合')))
+        return step(action,why,part=k,workfile='observations/'+k+'.json',
+            owner=owner(w,k) if (w/('claims/'+k+'.json')).exists() else None,
+            pending=[q[0] for q in prereq],steps=guide)
+    if not (w/'review.json').exists():
+        baseline(w)
+        return step('prepare','负责人检查原图、辅助线、细部与实际构造量，随后冻结本次首造。',boards={k:load(w,'surveys/'+k+'.json')['board']['file'] for k in topics})
+    c.freeze(w,existing=True)
+    if not (w/'output/character.blend').is_file() or not (w/'output/character.glb').is_file():
+        return step('build','按已冻结的作者字段做出原生工程和同一角色的 GLB。先看相邻件配对，再合整角。',owner=t['lead'])
+    try:
+        ctx=insured_model(w)
+    except ERRORS as e:
+        return step('inspect-model','检查本版交付件的实际网格、蒙皮和形态数据。'+str(e))
+    rec=load(w,'review.json')
+    pending=[]
+    accepted={}
+    for k in topics:
+        try:
+            r=rec['items'][k]
+            if not (w/('reviews/'+k+'.json')).exists():
+                d=decision(w,k,r,ctx)
+                pending.append((k,'对照实物作独立复核。'+str(d['questions'])))
+            else:
+                accepted[k]=reviewed(w,k,r,ctx,t['reviewer'])
+        except ERRORS as e:
+            pending.append((k,str(e)))
+    unresolved,closed=flags(w,accepted)
+    if pending:
+        k,why=next((row for row in pending if row[0]==select),pending[0])
+        return step('review-part',why,part=k,prepare_plate='map '+k+' --compare',
+                    geometry_read=('measure '+k if k in ('hands','whole') else None),owner=owner(w,k),reviewer=t['reviewer'],
+                    pending=[x[0] for x in pending],questions=unresolved,workfile='review.json',
+                    must_recheck=topics[k]['rollback'],counter_view=topics[k]['challenge'])
+    if unresolved:
+        return step('resolve','仍有原问题没有用本版证据回答。',questions=unresolved)
+    try:
+        expected=c.check(w,write=False)
+        if not (w/'evidence-index.json').exists() or load(w,'evidence-index.json')!=expected:
+            return step('check','请重新索引本版复核图、引擎重读、未决范围与原始资料。')
+    except ERRORS as e:
+        return step('check',str(e))
+    receipt=local(w,'candidate.json')
+    if receipt.is_file():
+        data=load(w,'candidate.json')
+        if data.get('digest')==signature(expected) and data.get('lead')==t['lead'] and c.filled(data.get('limits')):
+            return dict(state='candidate',can_finish=True,art_accepted=False,receipt=data,
+                        instruction='可交给用户判断。说明限制和演示可选，不能宣称用户已验收。')
+    return step('finish','负责人复看本次完整角色及所有限制，再交给用户评判。',owner=t['lead'])
+
+
+def finish(w,a):
+    t=crew(w)
+    c.require(a.by==t['lead'] and c.filled(a.finding),'负责人用 --finding 说明适用范围、当前限制和未验证项')
+    result=status(w)
+    c.require(result.get('action')=='finish','当前不能重新签出 '+str(result))
+    stamp=signature(c.check(w,write=False))
+    save(w,'candidate.json',dict(lead=a.by,limits=a.finding,digest=stamp,
+                review='single' if t.get('solo_reason') else 'team',art_accepted=False),replace=True)
+    return status(w)
+
+
+def arguments(p):
+    for name in ('lead','reviewer','focus','solo-reason','by','finding','issue','proof','origin',
+                 'text-only-reason','difference'):
+        p.add_argument('--'+name)
+    p.add_argument('--extra',action='append',default=[])
+    p.add_argument('--conditioned-on',action='append',default=[])
+    p.add_argument('--role',choices=['research','design','generated','supplement'])
+    p.add_argument('--compare',action='store_true')
+    p.add_argument('--json',action='store_true')
+
+
+def run(w,a):
+    op=a.command
+    if op in ('next','status'):
+        result=status(w,a.query)
+    elif op=='measure':
+        result=measure(w,key(a.query))
+    elif op=='map':
+        result=map_part(w,key(a.query),a.compare)
+    elif op=='finish':
+        result=finish(w,a)
+    elif op=='inspect-model':
+        result=inspect(w)
+    elif op=='prepare':
+        c.freeze(w)
+        result=status(w)
+    elif op=='check':
+        c.check(w)
+        result=status(w)
+    else:
+        method={'plan':open_plan,'team':team,'claim':claim,'add-source':add_source,
+                'submit-survey':submit,'review-part':review,'flag':issue,'resolve':issue}[op]
+        outcome=method(w,a)
+        result={'record':outcome,'next':status(w,a.query)}
+    print(json.dumps(result,ensure_ascii=False,indent=None if a.json else 2,allow_nan=False))
+    if op=='status' and not result.get('can_finish'):
+        raise SystemExit(3)
+    if op=='review-part' and isinstance(outcome,dict) and outcome.get('pending'):
+        raise SystemExit(3)
+
+
+def measure(w,k):
+    """Report data before a maker has to decide to adopt, revert or rework."""
+    c.require(k in ('hands','whole') and k in scope(w),'measure 适用于 whole 或 hands，其他项目请用 map 专项 --compare')
+    c.freeze(w,existing=True)
+    r=load(w,'review.json')['items'][k]
+    if k=='whole':
+        p=packet(w,k)
+        profile(r['after_widths'],pic(w,r['width_render']))
+        return dict(part=k,tolerance_percent=p['tolerance_percent'],
+                    **compare_widths(p['widths'],r['after_widths']))
+    _,sc=insured_model(w)
+    return dict(part=k,pose='节点局部静置坐标，不含蒙皮求值。请另看实际弯曲。',
+                hands={s:sc.hand(s,r['anchors'][s]) for s in ('L','R')})
+
+
+
+def compare_digest(w,k,r):
+    extra=[r.get('after_widths'),r.get('width_render')]
+    if r.get('width_render'):
+        extra.append(c.digest(evidence(w,r['width_render'])))
+    return signature([k,packet(w,k),r['remeasure'],extra,[c.digest(evidence(w,r[n])) for n in ('before','after')]])
+
+
+def map_part(w,k,compare=False):
+    topics=scope(w)
+    c.require(k in topics,'请选择计划中的专项')
+    p=packet(w,k)
+    if not compare:
+        survey(w,k,topics[k])
+        board=plates.save_map(w,k,p)
+        code=p['method']['focus']
+        x=p['focus'][code]
+        report=comparison.calibrate(p,pic(w,x['source']))
+        return dict(file=board['file'],focus=code,detail=p['detail'],sampling=report,
+                    instruction='打开图板对照原图。逐层查漏，删去一个点使弧形明显改变的地方要保留并细看。')
+    c.freeze(w,existing=True)
+    rec=load(w,'review.json')['items'][k]
+    images={n:pic(w,rec[n]) for n in ('before','after')}
+    profile=comparison.compare(p,rec,images)
+    board=plates.save_map(w,k,p,rec,profile)
+    save(w,'comparison/'+k+'.json',dict(digest=compare_digest(w,k,rec),board=board),replace=True)
+    return dict(file=board['file'],profile=profile,
+                instruction='先看改前、改后与参考，再核另一视角，说明差值、保护项和剩余风险。')
+
+
+def issue_list(w,k=None):
+    out=[]
+    for path in sorted(local(w,'flags').glob('*.json')):
+        entry=load(w,'flags/'+path.name)
+        if k is None or entry['topic']==k:
+            out.append(dict(id=path.stem,**entry))
+    return out
+
+
+def correct_answer(issue,review,proof):
+    if not proof or proof!=review['answers'][issue['focus']]['proof'] or proof==review['before']:
+        return False
+    if issue['topic']=='hands':
+        return proof in {review[x] for x in ('palm_view','back_view','curl_view')}
+    return True
