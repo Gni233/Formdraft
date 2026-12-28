@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>角色工作台 · Character Workbench</title>
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="compare.css">
+<link rel="stylesheet" href="timeline.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+ <symbol id="i-open" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9l-2 10H4a1 1 0 0 1-1-1z"/><path d="M3 7V5h7l2 2h7v2"/></symbol>
+ <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M12 4v16M4 12h16"/></symbol>
+ <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 4-5 4 6"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+ <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/><circle cx="12" cy="12" r="3"/></symbol>
+ <symbol id="i-doc" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 12h8m-8 4h8"/></symbol>
+ <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h3m3 0h10M4 12h3m3 0h10M4 18h3m3 0h10"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M6 9h8a5 5 0 1 1 0 10H9M6 9l4-4M6 9l4 4"/></symbol>
+</svg>
+<div id="app" class="shell">
+ <header class="topbar">
+  <div class="brand"><div class="brandmark">CW</div><div><div class="brand-title">角色工作台</div><div class="brand-sub">Character Workbench</div></div></div>
+  <div class="divider"></div><span class="filename" id="projectName">未命名项目</span>
+  <div class="actions">
+   <button class="primary" id="openModel"><svg class="icon"><use href="#i-open"/></svg> 打开模型</button>
+   <button id="openProject"><svg class="icon"><use href="#i-doc"/></svg> 导入项目</button>
+   <button id="exportProject" disabled><svg class="icon"><use href="#i-save"/></svg> 导出项目</button>
+  </div>
+  <div class="spacer"></div><span class="chip local" title="本地文件不上传、不调用网络"><span class="dot"></span>离线 · 私有</span>
+ </header>
+ <main class="main-grid">
+  <aside class="sidebar left" aria-label="项目场景">
+   <div class="panel-heading"><strong>资源 / 场景</strong><button class="ghost icon" id="newProject" title="新建空项目"><span aria-hidden="true">＋</span></button></div>
+   <div class="panel-scroll">
+    <section class="section">
+     <div class="section-title"><span>项目资源</span><span class="caption" id="assetCount">0</span></div>
+     <div class="file-drop" id="dropZone">
+      <svg class="icon"><use href="#i-cube"/></svg>
+      <b>拖放 GLB / glTF / OBJ / 图片</b><small>glTF 请同时选择关联 BIN 与贴图</small>
+      <button id="browseAssets">选择本地文件</button>
+     </div>
+     <div id="assetList" aria-live="polite"></div>
+    </section>
+    <section class="section"><div class="section-title"><span>场景树</span><span class="caption" id="sceneCount">未载入</span></div><div class="mesh-tree" id="sceneTree"><p class="empty-note">加载模型后显示实际场景节点。</p></div></section>
+    <section class="section"><div class="section-title">数据范围</div><dl class="key-value" id="assetFacts"><dt>模型</dt><dd>未提供</dd><dt>Mesh</dt><dd>—</dd><dt>三角面</dt><dd>—</dd><dt>骨骼</dt><dd>—</dd></dl></section>
+   </div>
+  </aside>
+  <section class="middle" aria-label="工作区">
+   <div class="viewbar">
+    <div class="group"><span class="view-name">工作区</span><div class="workspace-mode"><button id="view3d" aria-pressed="true"><svg class="icon"><use href="#i-cube"/></svg> 3D</button><button id="compareTab" aria-pressed="false"><svg class="icon"><use href="#i-image"/></svg> 图像对照</button></div></div>
+    <div id="viewTools" class="group" role="group" aria-label="3D视角">
+     <button data-view="front" title="正视">正面</button><button data-view="45" aria-pressed="true" title="前斜视">斜面</button><button data-view="right" title="右侧">侧面</button><button data-view="back" title="后视">背面</button><button data-view="top" title="顶视">顶面</button>
+     <button id="fitView" title="适配模型 (F)" aria-label="适配模型"><svg class="icon"><use href="#i-fit"/></svg></button>
+     <button id="quadView" aria-pressed="false" title="四视联动对照"><svg class="icon"><use href="#i-grid"/></svg> 四视</button>
+    </div>
+   </div>
+   <div class="viewport-layout" id="viewportLayout">
+    <div class="viewport" id="mainViewport">
+     <div id="viewerMount" class="viewer-host"></div><div class="viewport-label" id="mainViewLabel">斜面 · 交互视图</div>
+     <div class="viewport-inspector" id="viewportInspector">等待本地模型</div>
+     <div class="viewport-empty" id="emptyViewport">
+      <div class="empty-card"><div class="empty-cube"><svg class="icon"><use href="#i-cube"/></svg></div><h2>打开你的角色</h2><p>查看本地模型、真实骨骼动作与形态键。支持可编辑项目记录，不要求文件联网。</p><div class="empty-actions"><button class="primary" id="emptyOpen">选择模型</button><button id="loadDemo" title="匿名教学示例">试用内置示例</button></div></div>
+     </div>
+    </div>
+    <div class="viewport" id="frontViewport" hidden><div class="viewer-host" id="frontMount"></div><div class="viewport-label">正面 · 同一模型</div></div>
+    <div class="viewport" id="sideViewport" hidden><div class="viewer-host" id="sideMount"></div><div class="viewport-label">侧面 · 同一模型</div></div>
+    <div class="viewport" id="backViewport" hidden><div class="viewer-host" id="backMount"></div><div class="viewport-label">背面 · 同一模型</div></div>
+   </div>
+   <div class="compare-screen" id="compareScreen" hidden><div id="compareMount"></div></div>
+   <div class="viewport-hint" id="viewportHint"><span>左键旋转 · 滚轮缩放 · 右键平移 · F 适配</span><span id="viewStatus">未载入模型</span></div>
+  </section>
+  <aside class="sidebar right" aria-label="资产属性、动作和表情">
+   <div class="panel-heading"><strong>检查器</strong><span class="chip" id="inspectorBadge">未载入</span></div>
+   <div class="tabs" role="tablist" aria-label="检查器分类">
+    <button class="active" data-inspector="motion" role="tab" aria-selected="true">动作 / 骨骼</button><button data-inspector="morph" role="tab" aria-selected="false">表情形态</button><button data-inspector="properties" role="tab" aria-selected="false">资产属性</button>
+   </div>
+   <div class="panel-scroll">
+    <div id="motionPanel" data-panel="motion">
+     <section class="section"><div class="section-title">真实动作片段</div><div class="support-status unavailable" id="motionAvailability"><span class="dot"></span>未提供动作</div>
+      <label class="control-label" for="clipSelect">动画片段</label><select class="select" id="clipSelect" disabled><option value="">—</option></select>
+      <div class="control-grid" style="margin-top:8px"><button id="playButton" disabled><svg class="icon"><use href="#i-play"/></svg> 播放</button><button id="stopButton" disabled>复位</button></div>
+      <label class="control-label" for="speedRange">播放速度 <output id="speedLabel">1.00×</output></label><div class="range-row"><input id="speedRange" type="range" min=".25" max="2" step=".05" value="1" disabled aria-label="播放速度"><output>0.25–2×</output></div>
+      <p class="inspector-note">动作由加载文件中的真实动画片段驱动。没有动画的模型不会生成模拟动作。</p>
+     </section>
+     <section class="section"><div class="section-title">真实骨骼数据</div><div id="boneStatus" class="empty-note">等待模型。</div><label class="control-label" style="justify-content:flex-start"><input id="bonesToggle" type="checkbox" disabled> 显示骨架辅助线</label></section>
+     <section class="section"><div class="section-title">当前姿态</div><div class="property-grid"><span>片段</span><strong id="activeClip">—</strong><span>时长</span><strong id="clipDuration">—</strong><span>位置</span><strong id="clipPosition">—</strong></div></section>
+    </div>
+    <div id="morphPanel" data-panel="morph" hidden>
+     <section class="section"><div class="section-title"><span>真实形态键</span><button class="ghost" id="resetMorphs" disabled>恢复默认</button></div><div id="morphAvailability" class="support-status unavailable"><span class="dot"></span>未提供表情键</div><div id="morphControls" aria-live="polite"></div><p class="inspector-note">滑块只列出文件实际形态目标；名称来自模型，不推断角色表情。某些动画也会驱动同一形态。</p></section>
+    </div>
+    <div id="propertiesPanel" data-panel="properties" hidden>
+     <section class="section"><div class="section-title">项目与资产</div><label class="control-label" for="titleInput">项目名称</label><input class="text-input" id="titleInput" type="text" placeholder="角色项目"><label class="control-label" for="characterInput">角色说明</label><input class="text-input" id="characterInput" type="text" placeholder="例如风格、目标用途"><div id="modelProperties" class="property-grid" style="margin-top:12px"></div></section>
+     <section class="section"><div class="section-title">显示</div><label class="control-label" for="renderMode">查看方式</label><select id="renderMode" class="select"><option value="material">材质</option><option value="solid">灰模</option><option value="wireframe">线框</option><option value="normals">法线</option></select><label class="control-label" style="justify-content:flex-start"><input type="checkbox" id="gridToggle" checked> 地面网格</label><label class="control-label" style="justify-content:flex-start"><input type="checkbox" id="axesToggle" checked> 坐标辅助</label></section>
+     <section class="section"><div class="section-title">项目恢复</div><button id="saveLocalButton" style="width:100%">保存本地草稿元数据</button><button id="restoreLocal" style="width:100%;margin-top:7px">恢复本地草稿</button><p class="empty-note">项目可导出为 JSON，自行用代码编辑；大型资源不会悄悄写入浏览器持久存储，需要重新关联原文件。</p></section>
+    </div>
+   </div>
+  </aside>
+ </main>
+ <section class="bottom" id="bottomArea" aria-label="时间线与版本反馈">
+  <div class="bottom-area" id="eventArea">
+   <header class="bottom-header"><strong>动作时间线 / 项目日志</strong><span class="chip" id="timelineStatus">无片段</span></header>
+   <div class="bottom-body">
+    <div class="timeline-panel">
+     <div class="timeline-control"><div class="group"><button id="timelinePlay" disabled>播放</button><button id="timelineReset" disabled>归零</button><span id="timeCurrent" class="muted">0.00s</span></div><span id="timeDuration" class="muted">时长 —</span></div>
+     <div class="timeline-track"><input id="scrub" type="range" min="0" max="1" step=".001" value="0" disabled aria-label="真实动画时间"><output id="scrubLabel">0.00s</output></div>
+    </div>
+    <div class="log-list" id="logList" style="margin-top:8px" aria-live="polite"></div>
+   </div>
+  </div>
+  <div class="bottom-area" id="versionArea">
+   <header class="bottom-header"><strong>版本 / 反馈</strong><button id="versionsTool" aria-pressed="false">展开版本面板</button></header>
+   <div id="versionMount"></div>
+  </div>
+ </section>
+ <footer class="statusbar"><div class="status-left"><span class="dot" id="statusDot"></span><span id="statusText">就绪 · 选择本地模型开始</span></div><div class="status-right">本地文件 · 无服务依赖</div></footer>
+</div>
+<input type="file" id="fileInput" multiple accept=".glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.bmp,.gif,.ktx2,.basis,.json" hidden>
+<input type="file" id="projectInput" accept=".json,application/json" hidden>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="project.js"></script>
+<script src="viewer.js"></script>
+<script src="compare.js"></script>
+<script src="timeline.js"></script>
+<!-- demo-data.js is generated from an explicitly original anonymous teaching GLB. -->
+<script src="demo-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

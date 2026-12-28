@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:character-workbench:project:v1",
+  "title": "Offline Character Workbench / workbench-v1",
+  "description": "Canonical project output. Runtime also normalizes omitted default arrays. All unrecognized JSON fields are retained; runtime rejects unsafe keys, URLs, dangling IDs and non-JSON data.",
+  "type": "object",
+  "required": ["format", "title", "character", "assets", "versions", "views", "measurements"],
+  "additionalProperties": true,
+  "properties": {
+    "format": { "const": "workbench/v1" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "character": { "type": "object", "additionalProperties": true },
+    "currentVersionId": { "anyOf": [{"$ref":"#/$defs/id"},{"type":"null"},{"const":""}] },
+    "selectedVersionId": { "anyOf": [{"$ref":"#/$defs/id"},{"type":"null"},{"const":""}] },
+    "assets": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/asset" } },
+    "versions": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/$defs/version" } },
+    "views": {
+      "type": "object",
+      "description": "Presentation metadata, not geometric observations. viewer/compare values are intentionally open for AI-extension.",
+      "additionalProperties": true,
+      "properties": {
+        "compare": {},
+        "viewer": {}
+      }
+    },
+    "measurements": { "type":"array", "description":"Actual measured or explicitly authored/unknown records; each record may carry method, units, observation, assetId, style and provenance. No synthetic scores.", "items": {} },
+    "motion": { "description": "Optional model-derived motion metadata or author intent; not an animation unless bound to a real clip." },
+    "morph": { "description": "Optional actual morph-name map; metadata-only sliders must explicitly be labeled metadata-only." }
+  },
+  "$defs": {
+    "id": {
+      "type":"string", "minLength":1,"maxLength":128,
+      "description":"Stable unique ID. Runtime accepts Unicode letters/digits and ._-; must start with a letter or digit, no spaces. A referenced missing asset still needs its own record."
+    },
+    "asset": {
+      "type":"object",
+      "required":["id","name","type","mime"],
+      "additionalProperties":true,
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},
+        "name":{"type":"string","minLength":1,"maxLength":512},
+        "type":{"type":"string","minLength":1,"maxLength":80,"examples":["glb","gltf","obj","image","measurement","log","text","json","other"]},
+        "mime":{"type":"string","pattern":"^[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+$"},
+        "src":{"type":["string","null"],"description":"Local relative path (no traversal), runtime object URL created by ingestFiles, or safe small base64 text/raster-image data URL. Runtime checks scheme, MIME, size and session. No remote URLs/active SVG or HTML."},
+        "size":{"type":"integer","minimum":0},
+        "encoding":{"type":"string","examples":["dataURL","sessionBlob"]},
+        "versionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "relativePath":{"type":"string"},
+        "missing":{"type":"boolean","description":"Asset bytes not available or not verified in current browser; do not pretend they are loaded."},
+        "missingReason":{"type":"string"},
+        "externalFile":{"type":"object","additionalProperties":true,"properties":{"name":{"type":"string"},"mime":{"type":"string"},"size":{"type":"integer","minimum":0},"relativePath":{"type":"string"}}},
+        "motion":{"description":"Viewer-derived actual clip names/durations/tracks or explicitly marked metadata."},
+        "morphs":{"description":"Viewer-derived actual morph names/values or explicitly marked metadata."}
+      }
+    },
+    "assetRef":{
+      "anyOf":[
+        {"$ref":"#/$defs/id"},
+        {"type":"object","additionalProperties":true,"anyOf":[{"required":["assetId"]},{"required":["id"]}],"properties":{"assetId":{"$ref":"#/$defs/id"},"id":{"$ref":"#/$defs/id"}}}
+      ]
+    },
+    "version":{
+      "type":"object",
+      "required":["id","label","status","summary","assets","metrics","feedback"],
+      "additionalProperties":true,
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},
+        "label":{"type":"string","minLength":1,"maxLength":512},
+        "createdAt":{"type":"string","maxLength":128,"description":"Actual creation timestamp, preferably ISO 8601; do not fabricate on an imported missing value."},
+        "status":{"type":"string","minLength":1,"maxLength":128,"examples":["draft","in_progress","pending_review","accepted","rejected","HOLD","unknown"]},
+        "summary":{"type":"string","maxLength":32768},
+        "assets":{"type":"array","items":{"$ref":"#/$defs/assetRef"}},
+        "metrics":{"type":"array","items":{}},
+        "feedback":{"type":"array","items":{}},
+        "previousVersionId":{"anyOf":[{"$ref":"#/$defs/id"},{"type":"null"}]},
+        "stages":{"description":"Optional task/stage records; no automatic pass."}
+      }
+    }
+  }
+}

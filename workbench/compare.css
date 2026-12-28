@@ -1,0 +1,57 @@
+/* Scope all rules to the comparison component. No external resources. */
+.wbc-root{box-sizing:border-box;--wbc-bg:var(--bg,#151515);--wbc-card:var(--panel,#202020);--wbc-line:var(--border,#404040);--wbc-text:var(--text,#f1f1f1);--wbc-muted:var(--muted,#a7a7a7);--wbc-accent:var(--accent2,#377dcc);--wbc-accent-light:var(--accent,#82b7ff);--wbc-accent-bg:var(--accent-bg,#23354a);color:var(--wbc-text);background:var(--wbc-bg);border:1px solid var(--wbc-line);border-radius:12px;padding:14px;font:14px/1.45 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;min-width:0;position:relative}
+.wbc-root *, .wbc-root *:before,.wbc-root *:after{box-sizing:border-box}
+.wbc-root [hidden]{display:none!important}
+.wbc-root h2{font-size:18px;margin:0 0 3px;line-height:1.3;color:var(--wbc-text)}
+.wbc-root p{margin:0;color:var(--wbc-muted);font-size:12px}
+.wbc-root button,.wbc-root .wbc-button,.wbc-root input[type=text],.wbc-root input[type=number],.wbc-root select{font:inherit;color:var(--wbc-text);background:var(--panel2,#292929);border:1px solid var(--border,#444444);border-radius:5px;padding:6px 9px;min-width:0}
+.wbc-root button,.wbc-root .wbc-button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.wbc-root button:hover,.wbc-root .wbc-button:hover{border-color:var(--wbc-accent);background:var(--surface,#383838)}
+.wbc-root button:focus-visible,.wbc-root input:focus-visible,.wbc-root select:focus-visible,.wbc-root canvas:focus-visible{outline:2px solid var(--wbc-accent-light);outline-offset:1px}
+.wbc-root button.wbc-danger{color:var(--danger,#f0a0a0)}
+.wbc-root select{max-width:100%;font-size:13px}
+.wbc-root label:not(.wbc-button){display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:12px;color:var(--wbc-muted);min-width:0}
+.wbc-root input[type=range]{accent-color:var(--wbc-accent);min-width:90px;max-width:130px;margin:0;}
+.wbc-root input[type=text]{max-width:154px}
+.wbc-root input[type=number]{width:105px}
+.wbc-root output{font-variant-numeric:tabular-nums}
+.wbc-root .wbc-heading,.wbc-root .wbc-top-actions,.wbc-root .wbc-library-title,.wbc-root .wbc-edit,.wbc-root .wbc-bar,.wbc-root .wbc-calib{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.wbc-root .wbc-heading,.wbc-root .wbc-library-title{justify-content:space-between;margin-bottom:8px}
+.wbc-root .wbc-library,.wbc-root .wbc-foot{background:var(--wbc-card);border:1px solid var(--wbc-line);border-radius:8px;padding:10px;margin-top:10px}
+.wbc-root .wbc-thumbs{display:flex;gap:8px;overflow-x:auto;min-height:48px;align-items:center}
+.wbc-root .wbc-thumb{display:flex;flex:0 0 104px;min-width:0;flex-direction:column;padding:5px;gap:5px;border-radius:6px}
+.wbc-root .wbc-thumb.wbc-selected{border-color:var(--wbc-accent-light);background:var(--wbc-accent-bg)}
+.wbc-root .wbc-thumb img{width:90px;height:58px;object-fit:contain;background:var(--wbc-bg);border-radius:3px}
+.wbc-root .wbc-thumb span{max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.wbc-root .wbc-edit{padding-top:10px}
+.wbc-root .wbc-bar{padding-top:9px}
+.wbc-root .wbc-bar select{max-width:210px}
+.wbc-root .wbc-hint{color:var(--wbc-muted);padding:8px 0;font-size:12px;min-height:32px;overflow-wrap:anywhere}
+.wbc-root .wbc-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+.wbc-root .wbc-panels.wbc-single{grid-template-columns:minmax(0,1fr)}
+.wbc-root .wbc-panel{border:1px solid var(--wbc-line);border-radius:8px;background:var(--wbc-card);min-width:0;overflow:hidden}
+.wbc-root .wbc-panel.wbc-current{border-color:var(--wbc-accent)}
+.wbc-root .wbc-panel-head{display:flex;justify-content:space-between;gap:6px;padding:7px;align-items:center;font-size:12px;min-height:36px;overflow-wrap:anywhere}
+.wbc-root .wbc-panel-head span{color:var(--wbc-muted);text-align:right;flex-shrink:0}
+.wbc-root canvas{display:block;width:100%;height:clamp(270px,39vw,480px);touch-action:none;cursor:crosshair;background:#1b1b1b}
+.wbc-root .wbc-single canvas{height:clamp(280px,47vw,560px)}
+.wbc-root .wbc-calib{margin-bottom:9px;font-size:12px;padding-bottom:8px;border-bottom:1px solid var(--wbc-line)}
+.wbc-root .wbc-annotations{display:grid;gap:5px;margin-top:8px;max-height:240px;overflow-y:auto}
+.wbc-root .wbc-annotation{display:grid;grid-template-columns:minmax(120px,1fr) minmax(80px,190px) auto;gap:6px;align-items:center;font-size:12px}
+.wbc-root .wbc-annotation input{max-width:none!important;width:100%}
+.wbc-root .wbc-empty{color:var(--wbc-muted);font-size:12px;padding:7px 0}
+.wbc-root.wbc-drop:after{content:"释放以导入本地图片";position:absolute;inset:4px;display:grid;place-items:center;z-index:10;background:rgba(23,27,33,.90);border:2px dashed var(--wbc-accent-light);border-radius:10px;font-size:20px;pointer-events:none}
+@media(max-width:640px){.wbc-root{padding:9px}.wbc-root .wbc-panels:not(.wbc-single){grid-template-columns:1fr}.wbc-root .wbc-panel-head{font-size:11px}.wbc-root .wbc-annotation{grid-template-columns:1fr auto}.wbc-root .wbc-annotation input{grid-column:1/-1}.wbc-root .wbc-bar select{max-width:170px}.wbc-root .wbc-thumb{flex-basis:94px}.wbc-root input[type=text]{max-width:140px}}
+/* Concrete control dimensions prevent flex labels/native selects from collapsing in narrow workbench panes. */
+.wbc-root label:not(.wbc-button){flex:0 0 auto;min-width:max-content;gap:6px}
+.wbc-root input[type=text],.wbc-root input[type=number],.wbc-root select{height:32px;min-height:32px;line-height:1.35;vertical-align:middle;display:inline-block}
+.wbc-root input[type=text]{width:132px;min-width:90px;max-width:154px}
+.wbc-root input[type=number]{min-width:90px;width:100px}
+.wbc-root .wbc-edit select{width:240px;max-width:240px;min-width:125px}
+.wbc-root .wbc-bar select{width:136px;min-width:90px;max-width:230px}
+.wbc-root .wbc-bar [data-wbc=left],.wbc-root .wbc-bar [data-wbc=right]{width:220px;max-width:220px}
+.wbc-root .wbc-bar [data-wbc=active]{width:64px;min-width:64px}
+.wbc-root .wbc-annotation input{width:100%;min-width:0}
+@media(max-width:640px){.wbc-root .wbc-edit select{max-width:175px;min-width:115px}.wbc-root .wbc-bar [data-wbc=left],.wbc-root .wbc-bar [data-wbc=right]{width:170px;max-width:170px}.wbc-root input[type=text]{width:110px;min-width:80px}}
+.wbc-root .wbc-missing-image{display:grid;place-items:center;background:var(--panel2,#292929);border:1px dashed var(--wbc-line);width:90px;height:58px;color:var(--warn,#e5c07a);white-space:normal}
+.wbc-root select{appearance:none;-webkit-appearance:none;padding:4px 25px 4px 9px;line-height:normal;font-family:inherit;background-image:linear-gradient(45deg,transparent 50%,var(--wbc-muted) 50%),linear-gradient(135deg,var(--wbc-muted) 50%,transparent 50%);background-position:calc(100% - 13px) 13px,calc(100% - 8px) 13px;background-size:5px 5px,5px 5px;background-repeat:no-repeat}

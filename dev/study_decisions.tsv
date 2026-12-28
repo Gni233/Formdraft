@@ -1,0 +1,75 @@
+id	条件	选型前	判别试件	退回	对象
+intent	brief	先区分委托中的性格、技能、时代和硬性功能。让两个方案在远看也能分出职业或气质。	把同一主形分别改成轮廓线索和内部细节，缩到使用尺寸，遮住手持道具再读人物。	身份只剩配件时，重排大形、动作和色块。不会独立起稿时可用生图解题，记录新添的设计假设。	design.intent design.shape design.style
+views	ref	先把同人同装、朝向和关节姿态分开，标出视角变化不应改变的锚点。	用两个不共线的标尺对齐，第三处独立检查。把鼻唇、耳颈、发髻和衣领关系沿斜面查一遍。	有矛盾的视图分别保留。重选主视图或补证，别揉成一张平均脸。	design.reference head.ear hair.bun garment.collar
+load	posture,ratio,legs	先分出头颈姿态、胸廓倾斜、骨盆倾角、股骨轴与胫骨轴，找承重侧。	画站立面、足跟和前掌接触、踝膝髋与胸骨侧面投影。在同一素体上只换姿，再看大小腿内外侧峰和膝窝。	骨性标志随姿势回正就先改中性姿态。骨点对而峰位错时再改股四头肌、胫骨嵴和小腿后群。	body.stance body.pelvis body.thigh body.knee body.calf
+shoulder	shoulder,arm,neck	确定颈根、锁骨外端、肩峰、三角肌包覆和胸背腋襞的连续关系。	锁住同一姿态与上臂截面，分别看去衣和着衣的前侧后，再抬臂看腋襞折向。	肩像拼接先查锁骨和肩胛带。只有穿衣变细时退回袖窿与碰撞层，别动身体。	body.neck body.clavicle body.shoulder body.axilla garment.sleeve
+longarc	cheek,chin	正面、斜面和侧面各画一条从眶下经颊到颏底的完整长弧。区分皮肤转面与发窗遮挡。	在同高度取半宽、前深和斜向切线。先沿高度调整整列手柄，横向接皮，再开眼和绕口。	若宽度相符而斜面断开，重排前颧到颌体的深度列。多值返面分片接合，保住颏尖与眶缘。	head.cheek head.zygoma head.chin head.submental
+skull	skull,cheek,chin	先分颅顶与发顶、脸颊外走与下颌转折、颏尖与颏下回收。	同瞳距画正中线、眼口水平线及两侧平行线。去发去颈看水平截线，在斜面追颊到颏的一条连续边。	正脸收窄却出现斜面内凹时，回调颧弓下缘与下颌体之间的截面。不能单拉一个尖点补偿。	head.vault head.zygoma head.ramus head.chin head.submental
+chinarc	chin	分开识别颏底高低、底弧展开、颏下回收和下颌角。颈影只记为光照证据。	固定头部横轴量一次，再按各自最低点往上量几层。看去颈斜面和侧面，先决定该改颏位还是两侧弧。	中央被发丝或颈影截断就不报宽度。两侧都偏宽才同步收窄，只一面有差异先查转头。	head.chin head.mandible head.submental
+eyeform	eye,orbit,lid,corner,iris,lash	重拓扑前区分眼球包睑、连续面承色、真实眼孔内分层。分别定义白、虹膜、线与遮罩由谁承载。	横竖两剖、沿眼轴射线与边界环互证。侧面查眼球最前点、上下睑缘、外眦，再扫闭眼与转瞳。	只有眼下色界不能证明眼孔。正侧与闭眼无法同时成立时，回到承载面和层次选择。	eye.globe eye.carrier eye.cavity eye.margin eye.blink
+lids	blink,gaze,lash,lid	沿内眦到外眦分别定睫线根、游离尖、重睑折点与下睑贴合，拆出眼动追随与眨眼的重叠。	固定眼轴比较睫线弧高峰位和眼角收尾。转瞳叠半闭、全闭，观察窜色、裂口和翻折，同时追邻近鼻坡。	眨眼牵鼻托时先单独开关眼部形态，追踪越界权重。上睑线失真时回查根部附着和闭合弧。	eye.upperlash eye.fold eye.lateral eye.follow rig.lids
+squeeze	squint,laugh	把上下睑分工、下睫下方的短隆起和上颊提拉分开。先看眼白与虹膜从哪里被遮住，再定褶的回卷范围。	锁头、眼球和相机。保留近似相同开口，从上睑下移换一小部分给下睑上提。逐列对照中点与下缘，再斜看并换灯。	下睑碰球、颊上多出长袋或折痕像等宽黑线时，分别退回贴合、短隆起或上盖的调整。眼神变动另列。	eye.squint eye.lowerlid eye.upperlid eye.fold eye.margin
+glint	glint,light+eye,iris	决定哪些亮点是主动设计，哪些来自表面反射或光学深度。	固定视线和灯只移相机，再固定相机只移动灯，逐层关掉主白点、描边和反光层。	手绘点可随瞳，反射点应按照明关系重查。双重白点损坏眼神时先决定主次。	eye.paint eye.glint eye.cornea look.toon
+profile	nose,brow,cheek	把山根到眉尾、外眦和太阳穴放在同一坐标里，区分鼻骨宽度、眉带和面中转折。	正面以瞳距定尺，比两侧多个高度的鼻侧壁。侧面沿眉带标山根、角膜、外眦与眉尾位置。	眉尾变短先区分毛束终点与投影暗边。斜面错再改眉弓、鼻根和颧面，不能靠族群标签选比例。	eye.brow head.temple face.nose face.sidewall head.zygoma
+lips	lip,lipdetail,laugh,mouth,beard	区分唇体、唇缝、口角、口腔遮挡、胡须根附着和牙弓。把唇纹的主方向、分叉和湿边交给不同层。	中性、张口、笑和笑加张口四态，追上唇翻卷、唇红边和上牙。把胡须单独显隐，口角暗线在换灯时再看。	单项合格组合穿牙，先查上颌与开合驱动、毛根绑定和修正形态。缩图糊成黑线时先调沟深和湿边。	face.lowerlip face.microfold face.teeth hair.fiber rig.jaw rig.conflict
+tone	skin,makeup,rough,wrinkle	先分固有色、毛孔法线、随表情的沟谷、粗糙度、散射和光源尺寸，确定妆层归属。	同机位轮流只开色层、只开粗糙度、换主光、做额肌抬眉。近看斑点边缘，再缩到使用尺寸。	高光随光走时勿直接涂黑色斑。静态纹理在放松时仍像刻痕，拆分常驻细纹与动态沟。	look.pigment look.roughness look.wrinkle look.makeup
+returnlip	lip,lipdetail	看唇缝的短内翻面、唇红的色界及下唇垫到颏唇沟的回转。沿同一唇垫画纵剖面。	固定口缝和唇峰。检查闭合、内壁及相邻排的前后与上下间距，再单独试色、散射和反光。	只凭一条暗边无法定厚度。变宽又丢了沟深或接触面分开时，撤回形变并查近侧与远侧的受光。	face.seal face.lowerlip face.corner face.vermilion
+layer	rough,skin,makeup,lipdetail	确定哪一层负责最终颜色、粗糙度和散射。接入前列出各层的范围、输入及关闭时应该回到的状态。	在实际皮面看遮罩。把原连接作为混合起点，单开局部、关闭、合用后换灯，再冷开成片工程。	局部毫无变化时检查信号能否到达正在使用的材质和插口。局部外也改变时先查共用节点组与遮罩。	look.scatter look.makeup look.roughness look.uv
+earseat	pinna	区分器官和发箍，先在顶视圈耳根和转动空间，再排冠发。	横切耳窝与背壳，画单耳侧听和回中，去掉主束看耳根承托。	耳窝露发先分开头皮生发区与耳内短绒。	head.pinna hair.scalp hair.crown
+framehair	hairwindow	分别描额发与颊帘内缘和总发外轮廓，逐段标出担当的发束。	按眉眼颊口同高线在正侧斜面找首个挡件，并单独显示这束。	单显够长而转面失去框脸时，先调离肤深度和绕行方向。	hair.window hair.fringe hair.temple
+swing	tail	先画尾根经过的衣层与自由段曲线，定半径和活动起点，再加毛束。	沿截面传递宽轴，观察回钩。真实厚度计入包边和饰绳，分查固定段与摆动段。	根部已嵌入先改净口或包边。回钩折返先放缓曲率。	rig.tail garment.tailport
+drape	cape	从内层袖山、肩峰和领口定披肩展开量与前中留口。	分别看垂臂和抬臂时摆缘、里层和肩部压在下面的带子。	顶起时先试开衩和分片，保持真实肩宽。	garment.cape garment.sleeve garment.collar
+strap	satchel	先按髋部承托摆包身，找两个扣点，经腰、肩、背画带心和双边。	带面分清受压和跨空，保留披肩下面的路径。回看背扣和翻盖是否可达。	一边切入一边浮起时先改带宽轴的扭转，随后复核净带长。	tether.satchel tether.anchor tether.slack
+flow	hair,fringe,hairshade,bun	先定发区覆盖、分缝、根向、束群分叉及梢端节奏，再选曲线、发片或实体束。	同坐标标发顶与颅顶、五列额发落点、鬓角负形和后颈。转头追发束内外弧，换灯区分色带和法线。	去掉外层露底时先补承托发区。剪短后还要查新露出的旧交叠以及遮眼收益。	hair.cap hair.guides hair.fringe hair.temple hair.light
+fasten	clip,bun,access	把看到的饰件、实际固定点、被压束和随动部分分开，定位夹持或穿入方向。	隐藏饰件看发束或衣片能否自立。跟随转头、俯身和穿脱，反查背面入口、出口和悬垂端。	固定点露空时重选承托层。若饰件仅装饰，另找真正牵住发束或衣片的结构。	hair.tie hair.clip rig.attachment rig.secondary
+wear	garment,jacket,trousers,skirt,shoe,glove	保留同姿素体。分首次穿上、日常活动和可替换三个要求，决定隐藏几何、松量和层序。	固定素体点位和围度，分件穿，再合穿。对贴身区域用实际面料厚度另查余隙与屈伸，查腰、袖或鞋在哪止住。	单穿通过合穿相撞，先改层间与开口。上臂或腿截面变化而需求只改衣，退回身体。	garment.block garment.change garment.fabric rig.garments body.ratio
+sewn	pattern,fasten,sleeve,cloth	追裁片布纹、缝向、刀口、分段吃势与回折厚度。找控制褶皱的支点和可滑边。	按实际拼向配齐每段。分别放松一处拉点、改一档弯曲和改局部松量，观察褶皱起点和消失方向。	总长一致而刀口错先退回映射，静态刻纹在屈伸后逆受力时改回布片或驱动。	garment.pattern garment.fabric garment.hem rig.garments
+lining	sleeve	确认有无独立里袖。留出能沿袖窿到袖口追踪的材料线，区分活动量和返口。	比较顺接、整转和折返，先临缝再翻正。沿纵缝查中段，拆开活动袢看哪里能滑。	端圈记号全对仍可能整转。轴向布长不足先退回装配方向，再查版长和松量。	garment.sleeve garment.lining garment.cuff
+opening	glove,sleeve,shoe,garment+remove,glove,hand	把入口、最窄环、突出处和通过姿态画在一起。确认是否能开衩、弹性拉开或解扣。	朝抽取方向投影整只手掌或足背，静止、半途、退出查真实三角面，再接回里外衣片查缝端。	量规通过但接缝拉开，退回袖筒活动量与动作路线。先比较斜取和打开闭环，保持素体尺寸。	body.palm body.thumb garment.cuff garment.shoe garment.change
+handform	hand,grip	先画腕掌的方向、掌骨头排弧、指蹼缘与指尖包络。大鱼际从腕旁斜出，接到拇食间的第一蹼。	放松时先画四指分组，再逐节弯。手背、掌侧和指尖方向各看一次，甲面跟着末节，回全身看拇食负形。	拇指像钩先查虎口分叉与第一掌骨，四指像耙先改掌弓、指根朝向和节间次序。	body.palm body.thumb body.web body.fingers body.nail
+grip	grip,pass	从物体受力面反定食指和拇指指腹朝向、掌弓和拇指对掌轴，确认握、托或单指拨动。	小试片贴到指定面，记录两块皮面法向、局部覆盖、指间自交和撤出。分开拇根与末节屈曲，检验另一指是否也要动。	只有指甲或指尖擦到，先还原接触部位再改拇根方向。单指拨动按实际杠杆方向验，勿强制双指对捏。	body.thumb body.fingers body.palm rig.fingers
+handoff	pass,remove+pass,grip,hand,eyewear,access	把持物的手、原支点、第二只手和物件世界姿态分开，确定共同承托与释放时刻。	先排靠近、双侧支承、交接、撤手的关键姿。对照切换前后世界矩阵、速度和接触面，补看袖口。	物体跳动回查空间转换。轨迹连贯但托空，改交接时序或腕掌动作。	rig.attachment rig.transition rig.reach garment.cuff
+tether	tether	找到两端扣点、转环、过孔、分岔和中途夹点，区分贴附、自由垂坠和可滑段。	移动一端，按段比较可用长度与锚点经导向的最短路，再试夹住与放开，检查吊坠正反。	总长足但一段先绷紧，回到接触归属、放链顺序或实际供长。改头姿不一定能松开腕边夹段。	tether.anchor tether.slack tether.facing tether.motion
+frame	eyewear	从瞳位、鼻坡、耳上缘和鬓发定位镜圈、桥、鼻托、铰耳与耳套。	近看支承面，静止贴合后叠眨眼与笑，沿取戴全程区分原接触和新增碰撞。	托空与埋进鼻面分开查。直取碰鬓发时比较耳套绕法和先离耳再收腿，保留长度与发根。	eyewear.pad eyewear.temple eyewear.exit head.ear hair.temple
+ray	eyewear,lens	从眼睛看工件与从相机看眼神各画一条光路，决定透明造型、厚镜筒、折射与反光各由谁承担。	检查通光孔前后面、支臂和夹座。用同机位裸眼可见面积为分母，分别追瞳区、虹膜与上下睫，再开材质。	通眼心却读不清，查局部遮挡与眩光。真光学需求须另验成像，直线穿孔无法证明清晰。	eyewear.aperture eyewear.gaze eyewear.shot eye.glint
+sweep	open,remove	从固定端到活动端追轴、止挡、力臂、可抓处与邻近形体。定先脱离、转动、再就位的备选顺序。	按真枢轴做一根有厚度的杆，试原地旋转和让位后旋转。沿整段轨迹找第一个干涉区间，回原工程核面。	端位都过仍卡住，先换动作或轴位。若碰到发束，区分压发、预先别住与改机构的代价。	rig.attachment rig.joints rig.transition
+switch	switch	列哪些锚点依解剖侧、哪些依画面方向、哪些只在一侧。	保住共同基准，换侧后重新求轴、法线、起落路径和遮挡。再切回去核对初始点位和可见件。	同角度在有发夹的一侧失败，保留两个装配参数，检查相反旋向和备用件是否一起显示。	design.source rig.attachment rig.transition
+window	closeup,occlusion+eye,eyewear,brow,iris,lash,fringe,gaze,blink	确定该机位主要读瞳孔、眉睫还是器物。把头姿、相机、视线和遮挡分设控制。	先逐层显隐找第一个挡件，再去掉它看第二层。和裸眼同角图对照可见区域和负形，另看整脸缩图。	几何让开但眼神还丢，返回明暗与首要对比。换机位只能解决指定镜头，换装或自由视角需改结构。	design.style eye.gaze eye.lashband hair.fringe
+motion	pose,motion+pose,grip,smile,hand,garment,arm,eyewear,access	拆出谁提供运动、谁随动、谁是接触目标，哪些变形读取真实关节或表情组合。	单控、双控和先后反序试一次。对照工程求值、导出回读及归零，同看邻区和原本隐藏的层。	只在组合中出错时分开检查空间切换和重复变形，再决定改权重、驱动还是姿态修正。	rig.joints rig.conflict rig.motion rig.delivery
+ears	ear	先定上下耳根、长轴和耳后沟，分开耳轮、对耳轮、耳甲与耳垂。正面露耳少还可能是外展、头姿或发束遮挡。	固定头姿，去发量根位与长轴，从后斜查耳轮外展，最后加回头发、镜腿和耳饰。	根位或耳后沟断开先重接颞侧。只丢远侧耳轮时查遮挡，避免放大整只耳朵。	head.ear head.concha head.temple
+forearm	forearm	先约定前臂旋转的骨段和远近端不动点。骨性标志、肌腹和袖缝的走向可能不同。	手心向上、侧向、向下，追同一列皮面和同一根袖缝。固定手腕复查折肘后肘窝与肘尖。	手心朝向正确但肘窝塌陷，先看扭转分配和权重。只袖管扭紧时回衣片和松量。	body.forearm rig.forearm body.elbow garment.cuff
+core	torso,hips	用胸骨、肋弓、髂前上棘与耻骨方向分离胸廓、腰腹、骨盆。先定各自前后倾及块间距离。	正侧背同高取截面。只换胸廓姿势，观察侧腰负形、肩带、臀峰与重力方向，再加回衣服。	立姿改正后仍有硬接缝，再动体块过渡。不要沿衣物最外点改身体宽度。	body.thorax body.waist body.pelvis body.back
+roll	foot,shoe	区分脚尖点地蹬离和悬空摆腿擦地。跟骨、前掌、鞋头是不同支点，硬底和软底折线不同。	逐帧看骨盆前移和鞋底接触点。保持承重支点的世界位置，按动作转交给趾端，擦地时释放锁定。	鞋尖滑先查支点与释放时刻。足部被鞋楦挤出则回鞋腔和脚型适配。	body.foot rig.foot garment.sole body.toes
+extract	eyewear+remove	先定镜腿在耳后朝哪边让，摘取中途鬓发是否夹在镜腿与耳根间。明确头和手谁带动镜架。	沿预期路径扫过鼻鞍、耳弯和发束。比较直取、先卸支点再前移，回戴时逆向观察。	两端成立、中间被卡时先改退出路径或铰链。静置支点错误则回到量框和耳根。	eyewear.exit eyewear.handoff eyewear.temple eyewear.hair
+lashline	lash,blink	睫线的根、腹、梢与下睫隔出的负形会随开合改变。核对闭眼后的色块、眼孔和虹膜各自归属。	分别关掉上睫、睫尾、虹膜，比较半闭、全闭及转眼时最先击中的面。沿同一截线量根部接缝、梢间空隙。	同色竖边先查独立尾片起笔的截断和颜色。露蓝先区分穿过眼皮和眼裂未合。	eye.lashband eye.upperlash eye.lowerlash eye.blink
+contrast	style,light,glint	区分随眼睛转的高光、随灯扫过的倒影、贴在轮廓上的亮笔和色带交界。	相机与光源分别绕行，固定曝光，再单看底色。透明件后放黑白条，分别关反射和透射。	只在某角度连成一片的高光，先按材质边界查遮罩和入射角。侧影错时回形体。	look.toon look.roughness eye.glint
+order	layers	沿扣点与通道画贴身层、穿过件、腰袢与锚点的顺序。区分允许相贴和必须穿过。	多处朝外取截线记录先后，扣上、松开、弯腰各重取。把皮带放到腰袢外，测试是否仍能零穿插。	相交为零但次序错时回穿带、缝合和附着顺序。不能靠增大离身量补偿。	garment.belt garment.waistband rig.layers
+contact	clash	分出接触支点、避让件与须在壳外的装饰。相交数、包含与压力回答不同问题。	沿动作追面与面，另查穿过层序、包含和支点间隔。用整体埋入的反例查误判。	顶点有空仍撞时换三角面与路径。单层没有内外定义时保留法向、断口和穿戴方向。	rig.attachment rig.garments rig.joints
+identity	transfer	换底模前分清源顶点、导出拆点、UV 缝、共点异件与形态驱动。	取中性重合点，在极端表情、权重和拆点映射里追分离。复查空间、比例和法线。	同位置同权重但表情时分开的点不能焊。缺真实源映射回原生拓扑重选。	design.source rig.source rig.retarget
+compound	smile+blink,mouth,gaze	先分表情里已经画入的开闭量和自动眨眼、视线、口型各自要保留的量。	中性、单项和组合逐级拆分，在同一接环量剩余开度和翻折，换成半强或分区调节后缩回使用尺寸。	动作被完全阻断时先查互斥和衰减。局部折面只在叠加时发生，查重复推动同一批顶点的通道。	rig.conflict rig.lids face.blend rig.visemes
+lapel	lapel	标出翻折线、驳止点、串口两端和领嘴。先区分开襟设计、缝合边与折回的自由边。	合肩后分别量底领和领窝净线，两组领片分开接，翻正看缺口的负形和斜面离胸量。	缺口被封或翻面翘起，先查串口止点、底领净长与外层翻滚路径，保护颈厚及肩位。	garment.lapel garment.collar garment.bodice
+epaulet	epaulet	确认是夹入袖窿的活动袢、缝固定的饰章或独立肩带，画清袢根与另一端的归属。	先夹根再装袖，留可开关的扣位，放臂抬臂看两端是否随对应的衣片。	发现悬浮或勒肩时，先复查袢长、扣位和肩缝，保持素体。	garment.epaulet garment.sleeve garment.button
+vent	vent	判断过手是否依赖可打开的衩。分清外观搭层和每一层真实开口。	在解扣状态沿外袖、翻边、里袖和钉扣追踪闭环，经过最宽手掌，再复扣弯肘。	外层放开仍过不去时查止点、里袖和穿层的钉扣，禁止靠缩小手腕解决。	garment.vent garment.cuff garment.lining
+waitact	idle,wink	确定期待谁、双脚压在哪里、注视落点及持物目标，划分呼吸与表情的独立通道。	固定机位拍开场与收势，比较眼头先后、单侧眨眼时眉颊和口角反应，检查耳根或发梢的滞后。	手跟胸一起漂则先稳住接触目标，末端过摆先查附着点。只靠关节噪声不能交代意图。	rig.idle rig.gaze rig.lids rig.expression rig.secondary
+walking	stride	按实际鞋型画两条支撑时间带，再排骨盆前移与对侧摆臂。把鞋底接触和装饰边分开。	同尺度侧斜面看卸重、跟落和压实，补测过渡半帧的漂移、膝向、腿内侧与裙包。	脚在滑先找支点和根位移，腿互穿先看步宽与极向。不要隐藏碰撞层。	rig.stride rig.stance rig.reach rig.garments
+buildrig	performrig	在选型前标出身体主链、目标控制、衣饰承托、表情及自由摆端。各找一个最容易破坏接合的动作。	先在中性建骨轴，组合提肩、屈肘、持物、迈步和转头，冷开回读实际骨、指尖、附件及衣物。	改动某个部位后先追踪受它影响的另一层。只验证骨骼转动无法断定网格有效。	rig.skeleton rig.joints rig.attachment rig.layers rig.delivery
+capture	solvemotion	区分原片节奏、逐帧解算重定向和独立连续行走。对齐左右、局部骨轴、单位、帧率、剪段和支撑码。	先抽一个单肢动作，再以一段连续换撑比对接触序列和位移。保留目标的固定机位回放。	若只按参考另打关键帧，记为节奏研究。证据不足不能声称移植成功。	rig.source rig.retarget rig.stride rig.bake
+bodycontour	bodydesign,ratio,arm,forearm,legs	标两种头高和脚底，分开骨架、衣摆和发量。沿手臂局部轴量内外两缘，膝下正侧分别找最宽段与后峰，腰宽、深和前缘分量。	锁骨长和姿态，比等比扩环与独立调两缘和中点的同尺正斜侧，标峰谷错位和相邻接缝。	若侧面多鼓或四肢像圆管，先恢复中点与分侧峰位。遮挡处标未知。不要套用别人的头身数。	body.ratio body.thorax body.shoulder body.upperarm body.forearm body.knee body.calf
+hingeplane	hinge,performrig	从屈曲侧、两端连线和末段局部屈伸轴确定肘膝平面，记录服装和附件的随动来源。	同一末端目标做 FK 与 IK 对照，复测肘膝、全肢皮面点差、肩裙修形和足底。重开复位。	末端相合仍扭转时复查局部轴和极向。若需锁骨长，保留关节点先改轴。	rig.joints rig.skin rig.reach rig.garments
+eyefit	eyefit	沿下睑分清毛根贴的外皮、湿边接的后唇和眼头的泪阜。各自在两个状态重新贴好才联动。	固定上盖、口角、视线。逐个检查两端和半档的睫根、毛尖与湿边。半档另按皮面重建一次，比较与插值的差距。	只有中间离开时另加中间修正。两端也离开就回查承托面、点序和变换。湿边若像白线先关高光。	eye.margin eye.lowerlash eye.tear eye.medial rig.lashes
+lipcheek	lipcheek	沿下唇中央、外侧、口角向脸颊连续取剖面。分开口缝与唇垫回落的影子。	锁表情与相机，先并看底色、漫反射和素面。保留口角及中央沟，分别试口角上缘与下唇垫外侧，再换角复查。	暗线只在底色出现先查妆层。外侧变平却多一处凸起或中央沟消失，退回并缩小影响范围。	face.corner face.lowerlip face.muzzle face.sulcus
+philtrum	philtrum	在鼻底、中段、近唇峰横切，分开脊宽、双脊间距、沟底和亮带。	锁口缝和鼻底，先换灯，再独立试中沟的起伏和粗糙度。	唇峰漂移、鼻唇角变或出现两条白线就退。	face.philtrum face.lip face.columella
+lowturn	lowturn	沿下唇底同时描口缝、色界、转折亮脊和沟底。	同列量间距，描短段两端的弦和中间回转。锁唇角调中央下缘，再查斜面。	亮脊只随灯变先查湿润层。压出直边或改变嘴缝要恢复。	face.lowerlip face.vermilion face.seal
+cheekridge	cheekridge	在眼下、鼻翼旁、口角外分高度切面。识别各段的局部起伏和投影来源。	先转光查鼻影，对短弦量局部凸出，摊开多切片共同支持的转折，保持颧体和唇角。	若上段随鼻影移动，保留上颊。斜面多出新的鼓包就退回。	head.cheek head.zygoma face.muzzle face.corner
+jawrising	jawrising	从颏底到耳下标短平台、开始上行和第二次转向。把颈影单列。	固定颏尖和颈中线，拟合两段上行角，邻域复核后调整拐角承托面。	转头或换光后判断反转就重查投影，俯拍不能直接套用同一剂量。	head.mandible head.submental head.ramus head.chin
+eyeband	eyeband	分开内外眦、睑缘、虹膜、视轴和高光。	沿眼裂选三行用 visible-band 查可见亮部。先核两眼朝向与会聚，再看睑遮挡。	阈值一换就反转时检查曝光和遮挡，不拉大眼裂。	eye.sclera eye.orbit eye.margin eye.axis
+eyeinspect	eyeinspect	在画眼窗前先解释哪条线、哪块光由谁承担。保留首读。	有拆看权限就逐层单显与撤去，分别查脸皮边界和全网邻面，横竖剖白面、虹膜和前片，两个眦角各补三条斜切。仅有图片就查同点视差和斜面遮挡。	同深透明片未必可见。边界换了材质未必开洞。两种解释都成立就保留可切换剖面。	eye.cavity eye.carrier eye.sclera eye.iris eye.glint
+designviews	designviews	先看哪些角度能回答不同的问题，写清哪些是原图，哪些靠补画。	用全身图锁眼线、下颏、双肩和足底。头部图留眼口，躯体图保留颈根，重合区回到全身同一把尺。	补画角度仅指导设计。不同头姿、表情或装束不能直接当同一姿态的测量。	design.reference design.style design.shape
+assembly	assembly	先判装配和运动关系，再定网格边界。	给灰模各件标固定端、自由端、覆盖顺序、相碰对象和换装接口。先让袖口、衬层与硬件随一次急停。	一件包含不同运动就分设控制。保持颈根、腰线和内衬完整，色块不能独自决定裁片。	design.shape rig.garments rig.secondary garment.lining
+paintguide	paintguide	先把画定图案与投影、镜面亮部各自分开。	同一尺度导正背和斜视线框，首个可见面记三角和重心坐标。换姿时跟材料点与按原屏幕点再投射各留一图。	斜视擦边、遮挡或跨层则断线补图。改拓扑须重新绑定笔划。	look.fabric design.reference look.toon
+secondary	secondary,loose,motion+secondary,hair,fringe,bun,cape,satchel,tether,garment,skirt,cloth,sleeve,jacket,tail	按要弯的方向、受力面宽和要挡住的层选择表达。先列活动范围及导出目标。	扣件跟刚件，窄束试定长链，面料先做双带接触与受控布样。比较纯绑定、惯性和加接触三版。实时裙片分开试横向连接和大腿跟随。量成品面间隙、横向伸缩和回摆，复查领口、内衬和挂带。	中心线没撞不代表两侧避开。整帧无交不能推成连续无交。先试挂件让位并保护摆幅。	rig.secondary hair.motion rig.garments garment.fabric garment.lining
+recovery	recovery	先分清跟随骨头、重力下垂、惯性和衣面托举。	保持同一批材料点，列纯绑定与静置对照。按头或腰的刚性坐标比较摆幅、反向峰、末速和急停后持续回稳时间。	末帧过中线不算收住。试件未停稳就延长观察，几何接触另查。	rig.secondary hair.motion rig.garments garment.skirt
+facemix	facemix	先说清组合中要留下哪些动作，区分共同形变和遮挡。	保留中性、两个单项、自然叠加和目标。量上下睑、唇缝与嘴角，在共享点用组合残差，冷开复查单项及半强。	单项就错先改主键。零输入漂移、眼动丢失或唇缝闭死时撤回组合修正。	rig.visemes rig.conflict rig.lids rig.gaze
+backrelief	backrelief	纵剖确定前后趋势，另在上中下同高标中线与两旁峰顶。记录哪些是身体、带与头发。	保留腰线做两种横截面。比较侧斜面遮挡与脊沟深度、横带两缘和内侧三维最近点。转身重测。	有遮挡时留空。若正面或侧腰变形，退回限定后背区域，只沿截面细调。	body.back body.waist body.thorax
+childlocks	childlocks,hair	先设计主束的受力和发根轮廓，分出长短两束，记录主束上的开始、脱离和末端位置。	母束定形后再按弧长分束与传权。单看发冠、低视角看脸窗，转头后复测分叉根部与接触。	不以贴色替代厚度。扩大子束与加细纹之前，先排除根向、覆盖和染界错误。	hair.guides hair.lock hair.fork hair.flow hair.motion
+surfaces	surfaces	把皮肤、布料、头发、金属分区，标朝光面、掠射边和近接缝。区分底色、结构暗部、反光与遮挡。	同机位对比底色和左右换光，固定主光转相机。用同色试片区分响应，再看组装后的近景和全身。	光斑不随光动先查绘色。转姿漂移退回材质坐标。运行器单独验收。	look.fabric look.roughness look.tone look.scatter look.toon hair.light

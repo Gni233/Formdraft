@@ -1,0 +1,106 @@
+id	触发词	对象	索引词
+brief	文字需求 文字题 无参考 没有图 没有参考 只有文字 文字设计 人设 设定图 草稿 草图 剪影 视觉重心 设计稿 设计角色 凭空想象 没图 纯文字 自己设计 出方案 起稿	design.intent design.style design.shape	brief text intent silhouette design
+ref	参考 视图 测绘 三视图 生图 画稿 设定稿 投影 镜头 原画 还原 正脸对齐 同机位	design.reference design.style	reference alignment landmarks guides baseline multi-view
+style	气质 风格 写实 二次元 二游 动漫 卡通 三渲二 笨重 可爱 冷峻 风格化 神似 不像 幼态 娃娃脸 成熟感 玩具感 显幼	design.style look.toon	stylized readability character art
+transfer	换底模 迁移 外来底模 复用 拓扑 重拓扑 原生工程 重定向 点序 面数 拆点 顶点数 映射 换模型	design.source rig.source rig.retarget	source topology identity transfer retarget
+ratio	头身 体型 肩宽 比例 身材 身高 骨架比例	body.ratio design.shape body.stance	stature proportion body shape
+posture	重心 姿势 站姿 站直 前倾 直立 驼背 塌腰 骨盆前倾 走路 负重 身子歪 前探 站不稳 侧倾 变矮	body.stance body.pelvis body.thorax rig.stance	stance lean pose balance weight shift
+neck	脖子 脖颈 颈部 颈根 头颈 颈肩 颈圈 颈缝	body.neck head.submental rig.neck	neck seam collar throat
+shoulder	肩膀 肩峰 肩部 锁骨 肩胛 肩线 抬臂 举手 腋窝 腋下 耸肩 肩背	body.shoulder body.clavicle body.axilla rig.shoulder	shoulder deltoid clavicle armpit
+arm	胳膊 上臂 手臂 二头肌 肱臂 肱二头 肱三头	body.upperarm body.shoulder body.elbow	arm biceps muscle upperarm
+forearm	小臂 前臂 手肘 肘窝 转腕 手腕 翻腕 桡骨 肘关节 屈肘	body.forearm body.elbow rig.forearm	elbow forearm wrist twist
+hand	手掌 掌纹 左手 右手 小手 空手 双手 只手 手自然 手垂 手放松 手下垂 手往 手上举 手太 手看 手很 手像 大拇指 中指 无名指 小指 小拇指 指蹼 掌指 鱼际 甲床 掌弓 手型 手形 手部 手指 指尖 指甲 指节 手背 拇指 食指 指腹 虎口 掌心 指甲面 握拳 掌骨 手势 手心 五指	body.palm body.thumb body.fingers body.web body.nail rig.fingers	hand finger thumb pad pinch
+pinna	猫耳 兽耳 猫娘 狐耳 兔耳 耳根绒毛 耳窝	head.pinna hair.scalp hair.crown	animal pinna ears fur
+tail	尾巴 兽尾 毛尾 猫尾 摆尾 尾根 尾口 尾尖 狐尾 毛茸茸的尾	rig.tail garment.tailport rig.secondary	tail fur sweep
+loose	飘动 会晃 会摆 会飘 晃起来 甩起来 动起来 摇摆 飘起来 甩动 惯性 软体 物理运动 跟着动 摆起来	rig.secondary	loose swing sway inertia flutter
+hairwindow	脸窗 发窗 颊帘 刘海遮眼 发帘 框脸发 鬓束	hair.window hair.fringe hair.temple	fringe window framing cheek
+cape	披肩 斗篷 披风 肩披	garment.cape garment.collar garment.sleeve	cape collar hood
+satchel	挎包 斜挎 肩包 包带 邮包 信使包 斜带 邮差	tether.satchel tether.anchor tether.slack	satchel strap buckle bag
+grip	捏住 捏信 拿信 举信 持信 夹信 捏纸 夹纸 拿着 握柄 夹住 抓住 夹持 抓取 握持 握住 捏取 持物 拿起 触碰 拨动 托住 手持 抓握 对掌 精捏 捏上 握拳 捏合 夹紧 夹不住 抓不稳 捏不住	body.thumb rig.fingers body.palm rig.reach	grasp pinch contact finger opposition
+pass	递交 递给 传递 交给别人 换手 放下 松手 离手 接过 双手交接 交接 释放	rig.attachment rig.transition rig.reach	handover release constraint contact
+torso	胸部 乳房 胸廓 胸型 背部 肋弓 胸肌 躯干 躯体 腰围 腰身 腹部	body.thorax body.bust body.waist body.back	thorax chest bust torso waist rib
+hips	骨盆 胯部 髋部 胯宽 臀部 臀沟 臀围 会阴 腿根 裆部 腹部 臀形 翘臀 宽胯 髋宽	body.pelvis body.crotch body.thigh	pelvis hip seat gluteal crotch
+legs	大腿 小腿 膝盖 膝关节 下肢 腿型 腿形 腿肚 腿长 胫骨 腓肠肌 腿围 下蹲 半蹲 屈膝	body.thigh body.knee body.shin body.calf	thigh knee patella shin calf
+foot	脚踝 踝骨 脚趾 足弓 足部 脚底 落脚 足底 脚跟 滑步 踩地 踮起 踮脚 前掌 拇趾	body.ankle body.foot rig.foot	foot ankle heel toe ground contact
+skull	头型 头形 头颅 脑袋 颅骨 后脑 后颅 颅顶 额头 额顶 头顶 天灵盖	head.vault head.forehead head.occiput	skull head vault cranium occiput
+cheek	脸型 脸形 脸颊 面中 宽脸 脸宽 扁平 侧脸 颧骨 颧弓 苹果肌 太阳穴 折叠度 骨相	head.zygoma head.cheek head.temple head.sidecheek	cheek zygoma temple midface profile
+chin	下巴 下颌 下颏 下颚 侧脸线 颏尖 下庭 下脸 尖下巴 国字脸 鹅蛋脸 下颌角 下颚角 腮帮子	head.mandible head.chin head.submental head.ramus	chin jaw mandible contour taper
+ear	耳朵 耳廓 耳轮 耳垂 耳甲 耳道 耳饰 耳环 耳根 耳后 耳穴 外展	head.ear head.concha	ear helix concha
+eye	眼部 眼睛 眼型 眼形 眼裂 睑裂 眼孔 眼面 开孔 贴眼 眼透 内陷眼 贴片眼 眼距 眼区 眸子 对眼	eye.axis eye.cavity eye.carrier eye.globe	eye socket cavity aperture carrier
+orbit	眼球 眼窝 眶缘 眼眶 巩膜 眼白 角膜 贴球	eye.orbit eye.globe eye.sclera eye.cornea	globe eyeball sclera orbit cornea
+lid	眼皮 眼睑 上睑 下睑 睑缘 下眼袋 双眼皮 单眼皮 卧蚕 眼褶 重睑	eye.upperlid eye.lowerlid eye.fold eye.margin	eyelid lid crease palpebral margin
+squint	下眼睑 下睑 眯眼 微眯 半眯 微收眼 收眼 眯起 睑缘上提 强光下 阳光下 眼下隆起	eye.squint eye.lowerlid eye.upperlid eye.margin eye.fold	squint lid tightener cheek raise
+corner	眼角 眼尾 外眦 内眦 外眼角 内眼角 泪阜 尾裂	eye.lateral eye.medial eye.fissure	canthus canthal fissure
+brow	眉骨 眉头 眉毛 眉尾 眉形 眉峰 眉弓 抬眉 眉眼距	eye.brow eye.browridge	brow eyebrow arch tail
+lash	睫毛 睫线 眼线 眼睫 上睫 下睫 眼尾线 睫根 睫梢	eye.upperlash eye.lowerlash eye.lashband rig.lashes	lash eyelashes liner
+iris	眼瞳 虹膜 瞳孔 瞳仁 美瞳 眼珠 瞳色	eye.iris eye.pupil eye.paint	iris pupil disc
+glint	眼神光 高光 眼光 星点 视差 反射 折射 镜面 亮斑 光斑 亮点 眼里的光 白色亮片 反光点 高光点	eye.glint eye.cornea look.toon	glint highlight parallax reflection catchlight specular
+gaze	注视 眼神 目光 视线 看向 斜视 眼动 看清 对焦 视场 斗鸡眼 看近 眼珠转 看镜头 眼珠偏 上视 下视 往上看 往下看	eye.gaze eye.follow rig.gaze	gaze fixation target eye sightline
+blink	眨眼 闭眼 闭合眼 闭目 眯眼 合眼 睁眼 眨一下 半闭 半睁 半眯	eye.blink rig.lids rig.lashes eye.squint	blink closing eyelid driven
+nose	鼻子 山根 鼻梁 鼻翼 鼻尖 鼻孔 鼻基底 鼻头 鼻根 鼻侧 鼻影	face.nose face.sidewall face.tip face.ala	nose nasal bridge tip nostril
+lip	嘴唇 唇形 嘴型 嘴形 嘴角 唇峰 下唇 上唇 唇线 唇缝 口角 凸嘴 嘴凸 嘴突 嘴缝	face.lip face.lowerlip face.corner face.seal	lip mouth vermilion commissure
+lipdetail	唇纹 唇色 唇妆 唇釉 口红 唇红 唇珠 唇沟 唇底 颏唇沟 口缝 唇红缘 内翻面	face.microfold face.vermilion face.moisture look.makeup	lip microfold furrow lipstick detail
+mouth	口腔 舌头 牙齿 门牙 露齿 牙龈 张嘴 张口 开口 说话 发音 口型 唱歌	face.cavity face.teeth face.tongue rig.visemes	mouth teeth oral tongue jaw phoneme
+laugh	笑容 笑脸 笑着 微笑 大笑 咧嘴 笑	face.smile rig.expression face.corner	smile grin mouth
+smile	表情 笑 法令纹 鼻唇沟 皱眉 生气 表演 面捕 怀疑 狐疑 悲伤 难过 预设表情 复合表情	rig.expression face.smile rig.conflict face.furrow	smile expression pose combination facial corrective
+beard	胡须 胡子 胡茬 络腮胡 髭须 胡碴 八字胡 鬓角	hair.fiber face.muzzle rig.jaw	beard moustache stubble facialhair facial-hair mustache
+skin	皮肤 肤质 妆肤 肤色 毛孔 暗斑 色斑 雀斑 痣 脸色 黑眼圈 瑕疵 斑点 肤色发灰 色彩管理 次表面 散射	look.pigment look.tone look.scatter	skin pigment pore spots freckles albedo
+rough	粗糙度 油光 油亮 反光 油样 蜡感 光泽 材质 湿润 塑料感 塑胶感 塑料 塑胶 镜面强度 着色器 材质叠加	look.roughness look.scatter eye.glint	roughness specular gloss scatter material
+wrinkle	额纹 抬头纹 鱼尾纹 皱纹 细纹 皮纹	look.wrinkle rig.expression	wrinkle normal microdetail displacement
+makeup	妆容 化妆 上妆 卸妆 眼影 腮红 彩妆 粉底 颊红	look.makeup look.uv	makeup cosmetics blush
+light	布光 打光 换灯 转灯 灯光 光源 暗面 受光 光照 明暗 阴影 色阶 换光 斜光 光线 轮廓光 自遮挡 自阴影 投影黑	look.toon look.roughness look.tone	lighting relight shadow toon shading
+hair	头发 发型 发丝 发根 毛发 发区 发长 发束 发片 发流 发际线 头皮 露底 梳头 发量 蓬松 发尾 偏分 分缝 中分 向后梳 根向 发灰	hair.scalp hair.cap hair.guides hair.fiber hair.flow	hair groom strands length guides scalp cards
+fringe	刘海 额发 发梢 鬓发 鬓角 碎发 发尖 剪短 剪发 额角 露额 透眉 眼透 刘海透 透出眼线	hair.fringe hair.temple hair.tip hair.lock	fringe bangs forelock hair tips clearance
+bun	发髻 盘发 丸子头 麻花辫 发辫 辫子 马尾 低髻 编发 扎发	hair.bun hair.braid hair.tie hair.nape	braid bun knot ponytail root ribbon
+clip	发夹 发饰 头饰 发簪 簪子 蝴蝶结 发卡 额饰 头带 发带 花饰	hair.clip hair.tie rig.attachment	clip accessory pin ribbon bow attachment
+hairshade	发色 头发高光 各向异性 发光带 头发法线 发丝高光 灰带 发灰 轮廓光	hair.light hair.ink look.toon	hair highlight anisotropy tangent normal
+garment	穿衣 衣服 换装 换衣 服装 衣物 素体 试穿 穿搭 叠穿 内搭 裙装 成衣	garment.block garment.change rig.garments	garment outfit wardrobe dressing fit body
+jacket	外套 上衣 夹克 衬衣 背心 短袖 T恤 衬衫 大衣 披风 领口 衣领 肩带	garment.bodice garment.collar garment.sleeve	shirt jacket top bodice torso collar
+pattern	缝线 缝合 缝纫 刀口 纸样 裁片 缝份 缝边 松量 版型 对位 缝口 缝一圈 打版 制版 缝纫线 车线 压线 明线 针距 走线 接缝 拼缝 格纹 对格 对花 对条 格子 刀眼 缺口 裁剪 省道	garment.pattern garment.block garment.fabric	seam pattern notch ease correspondence stitch
+cloth	面料 布料 褶皱 衣褶 皱褶 布纹 物理模拟 撕裂 垂坠 皱巴 布太硬 织物 绒面 布面	garment.fabric garment.knit rig.garments	cloth material fabric drape wrinkle folds
+sleeve	袖子 袖口 袖里 里袖 袖窿 袖笼 袖管 袖山 里衬 里布 里子 衬里 长袖 装袖 袖肥 袖宽	garment.sleeve garment.cuff garment.lining	sleeve lining cuff armhole
+trousers	裤子 短裤 长裤 裤腿 裤腰 紧身裤 裤裆 裤脚 腰带 腰头 松紧腰 带袢 裤袢 裤耳 裤装	garment.trousers garment.waistband garment.belt	pants trousers waist trouser hip
+skirt	裙子 长裙 短裙 百褶裙 裙摆 裙链 百褶 裙腰 裙边 荷叶边 蕾丝 下摆	garment.skirt garment.hem garment.ruffle	skirt hem pleat ruffle
+shoe	鞋子 靴子 鞋跟 鞋底 皮鞋 高跟 长靴 袜子 长袜 大腿袜 平底鞋 鞋头 鞋尖 靴筒	garment.shoe garment.sole garment.sock	footwear shoe heel sole sock boot
+glove	手套 护腕 袖套 指套	body.palm body.fingers garment.cuff garment.change	glove gauntlet hand cuff
+access	配件 配饰 穿戴 附件 护具 背包 头盔 面罩 帽子 饰品 面具 佩戴 挂件 发箍 护目 面纱 耳机	rig.attachment garment.change	wearable attachment accessory mount
+eyewear	眼镜 放大镜 镜架 镜框 镜腿 鼻托 副镜 镜筒 护目镜 单片镜	eyewear.outline eyewear.bridge eyewear.temple eyewear.loupe	eyeglass eyewear spectacle glasses loupe
+lens	镜片 玻璃 通光 透明 折射 镜面 透镜 放大镜	eyewear.lens eyewear.aperture eyewear.gaze	lens optical glass transparency refraction
+tether	链子 怀表 表链 链条 饰链 绳子 编绳 挂绳 项链 吊坠 耳坠 细链 系带 流苏 绳结 缎带	tether.anchor tether.link tether.slack tether.contact	chain pendant tether cord strap anchor slack
+open	翻开 翻起 翻动 转轴 开合 铰链 收起 掀开 折叠 活动件 旋开 打开 开盖 翻盖 滑盖 拉开 抽出来 旋转件	rig.attachment rig.layers rig.joints	hinge rotate pivot sweep path clearance
+remove	可摘 摘掉 摘下 摘取 摘镜 取下 脱下 脱掉 穿脱 取出 戴上 装卸 拆卸 穿过 脱出	garment.change rig.attachment rig.reach	detach removal clearance contact
+switch	左右互换 另一只眼 另一侧 换边 换侧 换眼 左右切换 镜像 交换左右	rig.attachment design.source	mirror side switch asymmetric transfer
+closeup	近景 特写 远景 看得清 拍摄 机位 斜面 侧面 转面 视角 侧视 正侧 侧脸 角度 70° 45°	design.style design.reference	camera profile visibility projected angle
+motion	动作 动态 随动 随风 晃动 二级运动 弹跳 低头 抬头 转头 扭头 转身 缓入 缓出 错帧 节奏 放慢 慢动作 帧间 关键帧 复位 顿挫 踮脚	rig.motion rig.secondary rig.neck	secondary motion action pose dynamics
+pose	绑定 蒙皮 骨骼 权重 变形 关节 矫正 形态键 骨架 导出 烘焙 重新导入 回读 复位 归零 口型通道 运行时 动作驱动	rig.skeleton rig.skin rig.deformer rig.delivery	rig skinning weights corrective export
+occlusion	遮住 遮挡 遮眼 露出 看不见 遮瞳 挡住 遮掉 盖住 被挡 漏出 穿出 露白 遮眉 挡眼	design.reference eye.axis	occlusion overlap visibility hidden
+clash	穿插 穿模 相交 碰撞 接触 净距 余隙 穿帮 间隙 穿透 碰到 贴合 擦过 贴不住 摩擦 扎进去 卡住	rig.conflict rig.attachment	collision intersection clearance contact penetration
+layers	层叠 合穿 里外 叠搭 重叠 套在 装在 外穿 穿两件 同时穿 塞进 外搭	rig.garments garment.change	combined layering interaction outfit
+fasten	拉链 系扣 纽扣 扣眼 袖扣 门襟 扣子 开衩 扣住 别针 开口处 口袋 拉头 拉开 拉锁 扭扣	garment.zipper garment.button garment.pocket	zipper button fastener pocket opening
+lapel	翻驳领 翻驳线 翻驳 驳止点 驳头 串口 领嘴 西装领 缺嘴领 枪驳 平驳 挂面	garment.lapel garment.bodice garment.collar	lapel facing gorge notch roll line
+epaulet	肩袢 肩章 肩绊 肩扣	garment.epaulet garment.sleeve garment.button	epaulet epaulette shoulder tab
+vent	袖衩 袖叉 袖口开衩 袖口开叉 里袖开口 装饰衩 衩搭 袖开衩 袖口衩	garment.vent garment.lining garment.cuff	sleeve vent placket lining
+idle	静息 待机 呼吸 等候 活的停顿 余势 机器人感 僵硬 木偶感	rig.idle rig.stance rig.layers rig.gaze	idle breathing attention overlap settle
+stride	步态 行走 走路 迈步 走近 换撑 跨步 双足支撑 承重脚 支撑腿 收步 跟步 单腿支撑	rig.stride rig.foot rig.stance rig.reach rig.garments	walk gait stride stance contact heel toe
+performrig	绑骨 绑定 加骨 上骨 骨架 骨骼 蒙皮 绑定演示	rig.source rig.skeleton rig.reach rig.skin rig.joints rig.delivery	skeleton rigging axis weight performance
+wink	单眼眨 眨单眼 眨一只眼 眨了下眼 眨左眼 眨右眼 眨一只眼睛 放电 眨眨眼	rig.lids rig.expression rig.gaze rig.lashes	eyelid blink wink cheek gaze
+solvemotion	解算动作 解算了的动作 解算好的动作 动作解算 动作迁移 动作重定向 动捕数据 动作捕捉	rig.source rig.retarget rig.layers rig.bake rig.stance	motion retargeting solver tracking
+bodydesign	形体美学 身体美学 躯体形态 身体形态 身材比例 好看的身体 四肢造型 身体造型 身段 身形 体型设计 人体比例 手臂都是细节	body.ratio body.thorax body.shoulder body.upperarm body.forearm body.knee body.calf	body silhouette rhythm proportion aesthetic
+hinge	肘轴 膝轴 翻肘 翻膝 极向 极点控制 IK FK 控腿 轴扭 两段骨 骨轴校准	rig.joints rig.skin rig.reach	pole hinge chain fk ik
+eyefit	下睫毛 下睫根 眼睫毛脱离 睫毛根部 睫毛浮 睫毛没跟 毛根悬空 泪线 湿边 泪阜	eye.lowerlash eye.tear eye.margin eye.medial rig.lashes	lash roots tear meniscus
+lipcheek	口角旁 嘴角旁 嘴角下 口角下 唇颊 下唇外侧 口角外 口角斜沟 嘴角有沟 口角有沟	face.corner face.lowerlip face.muzzle face.sulcus	mouth corner lip cheek transition
+philtrum	人中 上唇沟 人中脊 鼻下沟 双脊	face.philtrum face.lip face.columella	philtrum philtral column
+lowturn	下唇平 下唇底 下唇短段 下唇中间 下唇下缘 下唇那个 下唇比较平 唇垫回转 下唇偏平	face.lowerlip face.vermilion face.seal	lower lip edge roll
+cheekridge	肉棱 斜棱 颊棱 肉楞 颊部硬脊 颧部硬脊 眼下到嘴角 眼下到口角	head.cheek head.zygoma face.muzzle face.corner	ridge cheek slope
+jawrising	低拐角 拐角低 拐角太低 拐角偏低 下颌拐角 下颌线走向 下颌上行 下颌转角 下颌线	head.mandible head.submental head.ramus head.chin	mandible turn jaw rise
+eyeband	眼白偏小 眼白显窄 眼白太窄 眼白少 眼白宽度 眼白露出 眼白太少 巩膜露出 眼白不够	eye.sclera eye.orbit eye.margin eye.axis	sclera visible width
+eyeinspect	眼睛 眼透 眼型 眼睛结构 陌生眼型 眼部结构 眼睛拆开 拆开看看 拆眼 眼睛像贴图 二游眼 内陷眼	eye.cavity eye.carrier eye.sclera eye.iris eye.glint	eye structure carrier inspect depth
+designviews	一图拆八图 一图多视角 一图拆多图 头身分开 头身分件 多视角设计 正背设定 锚点原画 补充三视图 原画拆解	design.reference design.style design.shape	design views shared scale
+assembly	白模验型 灰模验型 分件 角色分件 分件建模 自动分件 按关节分件 分模块制作 可换装模块	design.shape rig.garments rig.secondary garment.lining	blockout modular attachments
+paintguide	线框底图 线框重绘 正背线框 贴图重绘 对位重绘 画定阴影 赛璐璐贴图 绘制花纹 纹样滑动 刺绣滑动 图案滑动 图案打滑 贴图跑偏	look.fabric design.reference look.toon	wireframe paint guides material
+secondary	物理效果 可物理运动 衣发物理 实时物理 运行时物理 裙骨联动 裙摆联动 大腿跟随 kawaiiphysics bonecloth 物理项目 物理求解器 物理插件 衣服物理 头发物理 布料物理 弹簧链 裙摆物理 布料模拟 布料仿真 物理模拟 裙摆摆动 发梢穿肩 加物理 做物理 有物理 模拟布料 软体衣服 仿真布料 裙链 动态骨骼 春骨 弹簧骨 springbone	rig.secondary hair.motion rig.garments garment.fabric garment.lining	secondary physics cloth spring
+recovery	余摆 回摆 摆幅不够 裙摆不动 发梢不动 停步后还在动 物理回弹 裙摆太硬 发束惯性 运动滞后 回弹过头	rig.secondary hair.motion rig.garments garment.skirt	recovery inertia response
+facemix	表情叠加 表情冲突 表情组合 口型冲突 微笑叠加开口 笑着说话 眨眼转视线 边眨眼 边笑边说 复合表情	rig.visemes rig.conflict rig.lids rig.gaze	expression viseme combination
+backrelief	背脊凹 脊沟 脊柱沟 背中线 背部曲线 腰背曲线 背部平 背沟 肩胛之间 背部凹 背部凸 背脊 腰背	body.back body.waist body.thorax	back relief scapula profile
+childlocks	分束 二次分束 二级发束 发束分层 发丝工具 束中束 主束和子束 母束 子束 发缝 层次发 发根分缝 发丝精度 头发精度	hair.guides hair.lock hair.fork hair.flow hair.motion	hair strand guides split child locks
+surfaces	材质 肤质 衣料 皮革 金属光泽 反光像塑料 塑料皮 油样反光 表面质感 绒光 丝绸光泽 织物高光 釉面 皮肤的光 布料质感	look.fabric look.roughness look.tone look.scatter look.toon hair.light	surface material roughness shading fabric light
