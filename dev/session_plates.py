@@ -250,6 +250,8 @@ def plots(w,phase):
             items.append(('comparison',cells[i:i+4]))
         for k in g.stages.regions(w):
             items.append(('forms',k))
+            if g.load(w,'forms.json')[k].get('opposite'):
+                items.append(('opposite',k))
     return items
 
 
@@ -334,11 +336,12 @@ def comparisons(board,d,w,cells):
                 text(d,left,y+487,'画面左手区   /   画面右手区','Screen left  /  Screen right',19,INK,False,535)
 
 
-def gray(board,d,w,k):
+def gray(board,d,w,k,opposite=False):
     folder=g.load(w,'evidence/forms.json')['folder']
     report=g.load(w,folder+'/report.json')['regions'][k]
     size=report['size_px']
-    for i,view in enumerate(g.stages.VIEWS):
+    directions=('front',*g.stages.OPPOSITE) if opposite else g.stages.VIEWS
+    for i,view in enumerate(directions):
         x,y=40+840*(i%2),145+840*(i//2)
         xy=panel(board,w,folder+'/'+k+'-'+view+'.png',(x,y,795,795),(0,0,size,size))
         peaks=[a for a in report['alerts'] if a.get('view')==view and 'image_y_px' in a]
@@ -348,7 +351,7 @@ def gray(board,d,w,k):
             a,b=(8,46) if side=='left' else (size-46,size-8)
             color=RUST if alert['kind']=='slope_change' else VIOLET
             d.line((xy((a,h)),xy((b,h))),fill=color,width=3)
-        d.rounded_rectangle((x+8,y+8,x+245,y+51),radius=7,fill=PAPER)
+        d.rounded_rectangle((x+8,y+8,x+335,y+51),radius=7,fill=PAPER)
         text(d,x+12,y+29,f'  {view}   /   {report["yaw_deg"][view]}°',size=24,color=TEAL,bold=True)
     text(d,42,board.height-48,'两侧短线标高。赭色为轮廓转向，紫色为支撑深度变化。须结合切面和相邻角度判断。',
          'Ticks mark contour turns and depth shifts. Check the sections and adjacent angles.',24)
@@ -367,8 +370,10 @@ def draw_page(w,row,token,i,total):
         b,d=sheet('同标尺复测   /   三列对照','Registered comparison',token,i,total,138+515*len(data))
         comparisons(b,d,w,data)
     else:
-        b,d=sheet('原生灰模   /   '+data+'    95 层横切','Native forms   /   '+data+'    95 cuts',token,i,total,1875)
-        gray(b,d,w,data)
+        title='反向灰模' if kind=='opposite' else '原生灰模'
+        en='Opposite views' if kind=='opposite' else 'Native forms'
+        b,d=sheet(title+'   /   '+data+'    95 层横切',en+'   /   '+data+'    95 cuts',token,i,total,1875)
+        gray(b,d,w,data,kind=='opposite')
     buf=io.BytesIO()
     b.save(buf,format='PNG')
     return buf.getvalue()

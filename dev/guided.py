@@ -702,7 +702,7 @@ def finish(w,a):
 
 def arguments(p):
     for name in ('lead','reviewer','focus','solo-reason','by','finding','issue','proof','origin',
-                 'text-only-reason','difference','blender','bundle',*stages.VIEWS):
+                 'text-only-reason','difference','blender','bundle',*stages.VIEWS,*stages.OPPOSITE):
         p.add_argument('--'+name)
     p.add_argument('--phase',choices=session.PHASES)
     p.add_argument('--packet')

@@ -169,6 +169,8 @@ python -X utf8 cw.py next --work work/one
 python -X utf8 cw.py review-form face --by 独立复核 --verdict adopt --front "正面颊颏走向" --near "眼下到耳前" --turn "近远两侧承接" --side "侧颏到颌底" --finding "横切读数和转向处置" --work work/one
 ```
 
+若 `forms.json` 对某项启用了 `opposite`，该项的 `next` 还会列出三张相反方向的原生灰模。为此项加上 `--near-opposite`、`--turn-opposite`、`--side-opposite`，分别描述换边时显露的形体与原判断是否一致。此时 `counter_view` 也可选 `near-opposite`、`turn-opposite` 或 `side-opposite`。`show-maps --phase compare` 会为它增加一页反向灰模，连同其他图版逐张展示。
+
 有问题用 `--verdict reject`，返工后重新提取并复核。工程、选择或姿态被改，旧有复核和交付资格同步失效。
 
 按冻结的构造动作做可逆修改。保存未压缩的 `staging/character.blend`，导出同一角色的自包含 `staging/character.glb`，保留实际蒙皮与表情目标。`inspect-model` 只读当前场景中普通浮点坐标的图元，暂不支持压缩或稀疏的 POSITION。原生脚本、素材和交付模型留在本题目录。

@@ -57,7 +57,10 @@ def verified(w,k,binding,events):
                   tag+' 应对应本项的实际测绘子项')
         alternate=answer['counter_view']
         if 'view' in x:
-            c.require(alternate in g.stages.VIEWS and alternate!=x['view'],tag+' 需另一方向的实际灰模核对')
+            allowed=g.stages.VIEWS
+            if alternate in g.stages.OPPOSITE:
+                allowed=g.stages.requested(g.load(w,'forms.json')[k])
+            c.require(alternate in allowed and alternate!=x['view'],tag+' 需另一方向的实际灰模核对')
             c.require(answer['decision'] in ('reference','design','boundary','occlusion'),
                       tag+' 需核实参考走向、设计依据、开边或遮挡。需返工时不可采用。')
         else:

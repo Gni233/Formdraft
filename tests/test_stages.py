@@ -21,14 +21,15 @@ def probe(w,a,out):
     regions={}
     for i,(k,spec) in enumerate(cfg.items()):
         images={}
-        for j,view in enumerate(stages.VIEWS):
+        directions=stages.requested(spec)
+        for j,view in enumerate(directions):
             img=Image.new('RGB',(768,768),'#e2e2e2')
             ImageDraw.Draw(img).polygon([(18,100),(140+150*i,500),(690,80+120*j)],fill='#555555')
             path=out/f'{k}-{view}.png'
             img.save(path)
             images[path.name]=cw.digest(path)
         regions[k]=dict(selection=spec,size_px=768,triangles=300,views=list(images),
-                        view_sha256=images,yaw_deg=dict(zip(stages.VIEWS,(0,-22,-45,-90))),alerts=[],sections=[{'segments':2}]*95)
+                        view_sha256=images,yaw_deg=dict(zip(directions,(0,-22,-45,-90,22,45,90))),alerts=[],sections=[{'segments':2}]*95)
     cw.dump(out/'report.json',dict(regions=regions,config_sha256=cw.digest(w/'forms.json'),
                                    model_sha256=cw.digest(w/'staging/character.blend')))
 
@@ -100,6 +101,33 @@ class Process(unittest.TestCase):
         send_fixture(self.w,'compare')
         self.cli('check')
         return self.cli('finish','--by',seed.LEAD,'--finding','只验证测试数据流，无人物。')
+
+    def test_opposite_views_are_listed_reviewed_and_shown(self):
+        self.prepared()
+        w=self.w
+        cw.dump(w/'forms.json',dict(face=dict(object='Head',frame='Axes',eye_z=1,opposite=True),
+                                    body=dict(object='Torso',frame='Axes')))
+        with patch.object(stages,'run_probe',probe):
+            response=self.cli('inspect-form')['next']
+        self.assertEqual(response['action'],'review-form')
+        self.assertEqual(len(response['inspection']['views']),7)
+        self.assertNotIn('Error',response['why'])
+        flags=['--by',seed.REVIEWER,'--verdict','adopt','--finding','七面仅作测试']
+        for direction in stages.VIEWS:
+            flags.extend(('--'+direction,'test '+direction))
+        self.locked('review-form','face',*flags)
+        for direction in stages.OPPOSITE:
+            flags.extend(('--'+direction,'reverse '+direction))
+        self.cli('review-form','face',*flags)
+        self.assertEqual(len(self.cli('next')['inspection']['views']),4)
+        form(w,'body')
+        self.cli('inspect-model')
+        seed.review_data(w)
+        for k in ('face','body','whole'):
+            seed.approve(w,k)
+        data=self.cli('show-maps','--phase','compare')
+        self.assertEqual([s.split('-')[-1] for s in data['required_images'][-3:]],
+                         ['forms.png','opposite.png','forms.png'])
 
     def test_specific_findings(self):
         from dev import findings

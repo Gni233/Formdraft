@@ -10,6 +10,13 @@ from . import guided as g, findings
 
 FORM = ('face','body')
 VIEWS = ('front','near','turn','side')
+OPPOSITE = tuple(name+'-opposite' for name in VIEWS[1:])
+
+
+def requested(spec):
+    return VIEWS+OPPOSITE if spec.get('opposite') else VIEWS
+
+
 QUESTIONS = {
     'face': ('从额颞沿外眶下至两侧下颌和颏尖，转向区与参考是什么关系？',
              '眼下到耳前有无台阶、短凸、反向折线？',
@@ -91,9 +98,10 @@ def evidence(w,folder,src):
     files={report:c.digest(g.evidence(w,report))}
     seen=set()
     for k,region in doc['regions'].items():
-        views={k+'-'+v+'.png' for v in VIEWS}
-        if cfg[k].get('opposite'):
-            views|={k+'-'+v+'-opposite.png' for v in VIEWS[1:]}
+        directions=requested(cfg[k])
+        views={k+'-'+v+'.png' for v in directions}
+        c.require(set(region['yaw_deg'])==set(directions) and
+                  all(a['view'] in directions for a in region['alerts']),k+' 灰模视角和切面指向不一致')
         c.require(region['selection']==cfg[k] and set(region['views'])==views
                   and len(region['views'])==len(views) and region['triangles']>0
                   and len(region['sections'])==95 and isinstance(region['alerts'],list),
@@ -146,20 +154,27 @@ def form_notes(w,k,rec):
     r=g.load(w,rec['folder']+'/report.json')['regions'][k]
     alerts=sorted(r['alerts'],key=lambda a:abs(a.get('turn_deg',0)),reverse=True)
     events=findings.hotspots(w,k,rec)
+    directions=requested(r['selection'])
+    questions=dict(zip(VIEWS,QUESTIONS[k]))
+    for view in directions[len(VIEWS):]:
+        questions[view]='反向观察，对照另一侧的差异。'+questions[view.split('-')[0]]
+    flags=' '.join('--'+v for v in directions)
     return dict(findings=findings.name(k,rec,events) if events else None,
-                views={v:rec['folder']+'/'+k+'-'+v+'.png' for v in VIEWS},
-                questions=dict(zip(VIEWS,QUESTIONS[k])),
+                views={v:rec['folder']+'/'+k+'-'+v+'.png' for v in directions},
+                questions=questions,
                 report=rec['folder']+'/report.json',alerts=len(alerts),
                 example_alerts=alerts[:2],
-                instruction='先亲看原图和四向灰模，填写 findings 所列的每个截面异常。用 --front --near --turn --side 各说明一项可见判断，用 --finding 说明截面位置、原因与取舍。--verdict reject 退回，adopt 认可。')
+                instruction='先亲看原图和全部灰模，填写 findings 所列的每个截面异常。用 '+flags+' 各说明一项可见判断，用 --finding 说明截面位置、原因与取舍。--verdict reject 退回，adopt 认可。')
 
 
 def validate_notes(w,k,r,rec):
     c.require(r['part']==k and r['reviewer']==g.crew(w)['reviewer']
               and r['input']==form_digest(w,k,rec),k+' 灰模、审图者或反馈已变，请重新审图')
-    g.textfields(r['views'],' '.join(VIEWS),k+' 灰模')
-    c.require(len({r['views'][v].strip() for v in VIEWS})==4 and c.filled(r['finding']),
-              k+' 要有四个视角各自的判断和截面结论')
+    directions=requested(g.load(w,'forms.json')[k])
+    g.textfields(r['views'],' '.join(directions),k+' 灰模')
+    c.require(set(r['views'])==set(directions) and
+              len({r['views'][v].strip() for v in directions})==len(directions) and c.filled(r['finding']),
+              k+' 要有各个实际视角各自的判断和截面结论')
     c.require(r['verdict'] in ('adopt','reject'),'选择 --verdict adopt 或 reject')
 
 
@@ -168,8 +183,9 @@ def review_form(w,a):
     k=g.key(a.query)
     c.require(k in regions(w),'仅复核本题已有的 face 或 body')
     rec=read_form(w)
+    directions=requested(g.load(w,'forms.json')[k])
     receipt=dict(part=k,reviewer=a.by,input=form_digest(w,k,rec),verdict=a.verdict,
-                 finding=a.finding,views={v:getattr(a,v) for v in VIEWS})
+                 finding=a.finding,views={v:getattr(a,v.replace('-','_')) for v in directions})
     validate_notes(w,k,receipt,rec)
     if receipt['verdict']=='adopt':
         receipt['findings']=findings.verified(w,k,rec,findings.hotspots(w,k,rec))
@@ -204,7 +220,8 @@ def next_form(w):
         try:
             approved(w,k,rec)
         except g.ERRORS as e:
-            return dict(action='review-form',part=k,why=str(e),inspection=form_notes(w,k,rec))
+            reason=str(e) if (w/'forms-review'/f'{k}.json').exists() else '复核原图、逐方向灰模和对应横切，记录判断。'
+            return dict(action='review-form',part=k,why=reason,inspection=form_notes(w,k,rec))
     return None
 
 
