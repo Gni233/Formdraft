@@ -53,6 +53,13 @@ def _line(code, shift):
     return [(x + sign * dx, 20 + 15 * j) for j, dx in enumerate(offsets)]
 
 
+def plain(code,path):
+    s=1 if '.left' in code else -1
+    return dict(kind='plain',entry='free',exit='free',
+                probes=[[j,[x+2*s,y],[x,y],[x-2*s,y]]
+                        for j,(x,y) in enumerate(path,1) if j in (1,len(path))])
+
+
 def _widths():
     return dict(height=180, **{
         zone: [[y + j, 20, right] for j in range(3)]
@@ -106,6 +113,8 @@ def start(w):
         method = p['method']
         if k == 'whole':
             method['focus'] = 'body.ratio'
+            p['linework']=dict(style='none',reason='此图仅测试定位，不设计成片墨线')
+            p['coverage']['frame']=[0,0,*ref.size]
             p.update(widths=_widths(), alignment='同尺色带两端各容许 1 px',
                      width_source=REF, tolerance_percent=2)
         method.update(application=k + ' 用横尺注册后测第三站偏移',
@@ -116,10 +125,22 @@ def start(w):
         for code, item in p['focus'].items():
             item.update(source=REF, feature=code + ' 五站转折', control=code + ' 中点位移',
                         path=_line(code, 0),landmarks=STATIONS)
+            if code=='look.stroke':
+                item['absent']='合成标尺不代替人物描线'
             if 'arc' in item:
                 item['arc'].update(basis='observed', layer='ink', turn=[2, 3],
                                    volume='平面测试笔迹，无体积推断', axis=AXIS,
                                    landmarks=STATIONS, uncertainty_px=1)
+            if 'edge' in item:
+                item['edge']=plain(code,item['path'])
+        from dev.coverage import classify
+        pending=list(classify(k,p)['missing'])
+        check=p['coverage']
+        if pending:
+            check['limits']=[dict(ids=pending,state='absent',why='测试标尺无人物其他结构')]
+        check['use']='比较缩小标尺的间隔'
+        for station,kind in enumerate(('region','joint','detail'),1):
+            check[kind]=dict(focus=method['focus'],station=station,look=kind+' 上侧标线')
         cw.dump(path, p)
 
 
@@ -159,6 +180,7 @@ def review_data(w):
     for k in PARTS:
         p = cw.read(w / 'observations' / (k + '.json'))
         r = review['items'][k]
+        r['revisit']={key:key+' 合成标线可复测' for key in r['revisit']}
         r.update(before='evidence/before.png', after='evidence/after.png',
                  other_view='evidence/other.png', decision='adopt',
                  response=k + ' 第三站偏移从 4 px 减至 1 px', protection='两端保持原位',
@@ -175,6 +197,8 @@ def review_data(w):
                 track[phase].update(axis=AXIS, witness=[6,190],path=_line(code, shift))
                 if 'layer' in track[phase]:
                     track[phase]['layer'] = 'ink'
+                if 'edge' in track[phase]:
+                    track[phase]['edge']=plain(code,track[phase]['path'])
     cw.dump(w / 'review.json', review)
     (w / 'evidence/inspection.md').write_text(
         '合成测试，GLB 仅含一个三角形。原生文件只有模拟字节，未冷开，无人物或美术验收。', encoding='utf8')

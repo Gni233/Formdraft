@@ -10,10 +10,10 @@ class ReferenceFrame(unittest.TestCase):
     def setUp(self):
         self.ref=[[40,60],[60,63],[80,60]]
         self.moved=[[37,58],[60,63],[83,62]]
-        self.method=dict(focus='eye.axis',axis=[[22,40],[98,40]],witness=[60,96],
+        self.method=dict(focus='eye.sample',axis=[[22,40],[98,40]],witness=[60,96],
                          uncertainty_px=1,landmarks=['left','middle','right'])
         self.entry=dict(path=self.ref)
-        self.p=dict(method=self.method,focus={'eye.axis':self.entry})
+        self.p=dict(method=self.method,focus={'eye.sample':self.entry})
         self.r={'remeasure':{k:dict(path=pts,axis=self.method['axis'],witness=self.method['witness'])
                              for k,pts in zip(cmp.PHASES,[self.ref,self.moved])}}
         self.size={n:(125,125) for n in cmp.PHASES}
@@ -38,17 +38,17 @@ class ReferenceFrame(unittest.TestCase):
         self.assertEqual(result['outside'],['left','right'])
         self.assertEqual([row['after']['dy'] for row in result['stations']],[-2,0,2])
         self.assertEqual(result['stations'][2]['after']['distance'],3.606)
-        self.assertEqual(list(findings.deviations({'eye.axis':result})),['D01','D02'])
+        self.assertEqual(list(findings.deviations({'eye.sample':result})),['D01','D02'])
 
     def test_point_group_has_no_implied_connecting_segments(self):
         m=deepcopy(self.method)
         m['witness']=[50,61.5]
-        cmp.check_frame('eye.axis',m,self.entry)
+        cmp.check_frame('eye.sample',m,self.entry)
         with self.assertRaisesRegex(ValueError,'标记 C'):
-            cmp.check_frame('eye.axis',m,dict(self.entry,kind='curve'))
+            cmp.check_frame('eye.sample',m,dict(self.entry,kind='curve'))
         m['witness']=[64,40.5]
         with self.assertRaisesRegex(ValueError,'AB'):
-            cmp.check_frame('eye.axis',m,self.entry)
+            cmp.check_frame('eye.sample',m,self.entry)
 
     def test_recheck_scaled_back_to_reference_pixels(self):
         r=self.r['remeasure']['after']
@@ -59,6 +59,6 @@ class ReferenceFrame(unittest.TestCase):
     def test_improved_but_still_far(self):
         self.r['remeasure']['before']['path']=[[31,60],[60,63],[88,60]]
         result=cmp.compare(self.p,self.r,self.size)
-        events=findings.deviations({'eye.axis':result})
+        events=findings.deviations({'eye.sample':result})
         self.assertEqual(list(events),['G01'])
         self.assertEqual([p['station'] for p in events['G01']['remaining']],['left','right'])

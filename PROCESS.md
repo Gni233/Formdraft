@@ -49,13 +49,25 @@ python -X utf8 cw.py examples whole
 | `construction`、`protect` | 写要动的控制、方向、连接与不可连带移动的区域。 |
 | `challenge`、`rollback` | 写能推翻本判断的另一视角、光照或动作，给出具体退回条件。 |
 
+### 先把对象、尺度和可见边分开
+
+`plan` 创建协议 5 的空记录。每个专项在测绘前先运行 `python -X utf8 cw.py coverage 专项 --work work/one`。按[全范围检查](COVERAGE.md)给尚未分配的知识条目找真实位置，选区域、接合、微形三个站，安排展示尺寸复看。整角另框 `coverage.frame`。只写主形的轮廓不足以冻结方案。下列项目会改变首造，先读再定结构。
+
+| 工件 | 建前要完成的决定 | 实物复测 |
+|---|---|---|
+| `whole` | [描线](LINEWORK.md)的原图可见站、禁画区、原生与交换件载体 | 原画、最终原生图、重开 GLB 各量两侧半高宽和较弱对比 |
+| `face` | [可见肤缘](CHEEKS.md)与墨带外缘分层，左右分别标入口和出口 | 先查裸头四角与横切，再对照短转向和颏端 |
+| `eyes` | [独立头轴与正脸网格](EYES.md)，[四条睑缘](LIDS.md)各自的直、弯、断点 | 读真实网格三对锚点，再由高清正面独立复核 |
+| `hair` | [分束](HAIR.md)区分主束、独立末梢、回钩、亮暗线和透空 | 三面复找原编号，侧后看遮挡，成片看分界与并束 |
+| 其余和新增专项 | 全部可见构件落到测线、支承和控制，说明未知处 | 对回同一层同一站，另查反证角、连接和展示尺寸 |
+
 ### 专项的测绘记录
 
 `observations/专项.json` 中，`view` 写镜头、姿态、遮挡，`scale` 写对齐锚点、单位和误差来源，`detail` 指向本题专门的局部证据图。每个 `focus` 子项保留原问题，填 `source`、`path`、`feature`、`control`，分别记录登记图、原图像素坐标、可见形态及实际构造动作。用 `inputs/ref-0.png` 这样的路径，左上为原点，向右和向下为正。每个对象必须有自己的路径，不能复制另一项的读数。先做[九站比较练习](COMPARE.md)，弄清误差方向和归因。确实不存在的子项保留 `source` 并说明 `absent`，看不见的结构须另作设计与验证。每个图层必须能对应到本题的新证据。
 
 **路径跟着形态走。** 分离锚点用 `kind: points`，至少三个不同点。曲线用 `kind: curve`，至少两段各有中间采样，按弧线顺序覆盖起点、极值与终点。颊颏、唇线、上睫线等默认为曲线。遮挡处拆开另记，不得穿过遮挡直连。仅余分散点时注明 `occlusion`。图板报告的 `omit_error_px` 指去掉一点后它与相邻弦的最大距离，帮助找到不能略过的弯折，不能证明真实边界已贴准。
 
-以下是一个字段片段，只说明数据接口。只保留本题的实测数值。`method` 选一个最能改变决定的 `focus` 作为主项，全部可见子项随主项一起复测。`method.axis_names` 写明标尺两端的含义，`method.witness`、`witness_name` 是不参与变换的第三点和名称。第三点须远离标尺直线。所有普通副项各在自己的 `focus` 项内填 `landmarks`，主项在 `method` 填，规定长弧在 `arc` 填。若多个子项同图同视角，可以共用方法中的标尺、标尺名、第三点和误差。不同来源或不同相机时必须在普通副项的 `registration` 或独立弧的 `arc` 另填这几项，同一张三视图的不同面也要分开。每一站都按真实位置命名。`plate` 为示例图文件名去掉扩展名。
+下方是上睫外缘的独立标尺示例。完整眼部专项仍以 `eye.axis` 为主项，睫毛这组配准值可放入 `eye.upperlash.registration`，站名放在 `eye.upperlash.landmarks`。只保留本题的实测数值。`method` 选一个最能改变决定的 `focus` 作为主项，全部可见子项随主项一起复测。`method.axis_names` 写明标尺两端的含义，`method.witness`、`witness_name` 是不参与变换的第三点和名称。第三点须远离标尺直线。所有普通副项各在自己的 `focus` 项内填 `landmarks`，主项在 `method` 填，规定长弧在 `arc` 填。若多个子项同图同视角，可以共用方法中的标尺、标尺名、第三点和误差。不同来源或不同相机时必须在普通副项的 `registration` 或独立弧的 `arc` 另填这几项，同一张三视图的不同面也要分开。每一站都按真实位置命名。`plate` 为示例图文件名去掉扩展名。
 
 ```json
 {
@@ -94,10 +106,11 @@ python -X utf8 cw.py examples whole
     "path":[[31,35],[31,40],[31,44],[32,48],[33,51],[35,54],[38,57],[42,59],[46,61],[50,62],[55,63]],
     "feature":"上段近直，转入短斜面，再渐平收到底",
     "control":"固定眶缘和颏底，移动斜面两端手柄，向上下过渡",
+    "edge":{"kind":"plain","entry":"free","exit":"free","probes":[[1,[33,35],[31,35],[29,35]],[6,[37,54],[35,54],[33,54]]]},
     "arc":{
       "basis":"observed","layer":"skin","turn":[5,7],
       "volume":"口侧向前托住远颊。换斜面若颏侧凹陷，复位后改前后支撑",
-      "axis":[[43,25],[67,25]],"uncertainty_px":1,
+      "axis":[[43,25],[67,25]],"axis_names":["左内眦","右内眦"],"witness":[55,43],"witness_name":"鼻底","uncertainty_px":1,
       "landmarks":["眶下","眶颊","颊宽处","颊下","转入","颌弧","转出","颌前","颏侧","颏底外","颏底"]
     }
   }
@@ -107,7 +120,7 @@ python -X utf8 cw.py examples whole
 - `turn` 用从 1 起的点号标一段，两侧各留邻点。确为尖角可同号。图板金色带由作者指定。入、出、末为相邻弦的方向，竖直向下为零，偏向画右为正。调换图层、核对墨宽，勿把一两个像素的方向波动当美术结论。所有弧都在 `arc` 里填标尺、误差与站名，包括主项，弧会忽略 `method` 中的三项同名字段。
 - 一段只追一层，`skin` 为肤缘，`cloth` 为衣缘，`ink` 为笔触。换层或发遮就停，续段另加同前缀子项，如 `head.cheek.left.tip`。看不见转向时设 `turn: []`，在该项写 `occlusion`，只画剩下的连续部分，最短两点。全遮或缺视图时，登记自绘方案或获准的生成稿，写 `basis: designed` 和 `occlusion` 说明未知。原图可见段写 `observed`。`volume` 另写三维支撑和能推翻它的视角。腰部露肤窗只约束局部覆盖。
 - `prepare` 后主项沿用 `remeasure.before/after`，其余弧在 `remeasure.arcs[子项编号].before/after`，其他可见子项在 `remeasure.features[子项编号].before/after`。各自重描 `axis`、`witness`、`path`，按名称找到实际转折前后，不抄旧坐标。逐段填同一 `layer`。另用侧图时填 `image`，留空沿用主项图。若新图遮住原站，换可比镜头，仍不可比就保留未决。运行 `map face --compare` 或 `map body --compare`，先看同层三列与各段走向，再按 `answers` 逐项回答，并用反证角、实物横截复核体积。复测的是作者在图上重标的弧，未从模型自动辨认。
-- **迁移旧记录。** 协议 2 的原件与旧收据留存。在新目录按前文重新登记原图并运行 `plan`，只移入仍适用的首读、控制和同名实测。单边 `head.cheek` 按画面归侧，另一边重新读图。补胸腰方案后重新提交、冻结和复测。地图及复核结果按 `profiles[子项编号]` 查阅。旧签字不会扩展到新段。
+- **迁移。** 原记录和收据留存，在新工件重新 `plan`。经原图复核的同名测点可移入。协议 5 新增分区知识归属、跨尺度站、正脸网格、原生眼位、四条睑缘、颊颌内缘、分层发束和描线。按新模板重交测绘和复测，旧签字仅对旧版有效。
 
 ### 会话图的精度与范围
 
@@ -151,6 +164,8 @@ python -X utf8 cw.py prepare --work work/one
 
 ## 3　实际形体、同点复测和交付
 
+有眼睛时，`forms.json` 的 `face.eye_pairs` 需要[三对实际求值顶点](EYES.md)。在中性帧打开，另存头倾和表情。先用 `inspect-form` 检查再定稿。
+
 `prepare` 才开启 `staging/`。在这里保存本次未压缩的 `character.blend`。先用实际素体去发、去耳、去颈、去衣物遮挡检查。填写工作目录中的 `forms.json`，仅保留本题范围内的 `face` 或 `body`。选取真实头面、躯干主体和各自解剖坐标对象，局部 +Z 向上、−Y 向前，`eye_z` 用指定坐标内的眼线高度。身体联体时用顶点组或材质选区隔离四肢，空选区会退回。示例名称须换成实际对象。
 
 ```json
@@ -185,6 +200,8 @@ python -X utf8 cw.py map eyes --compare --work work/one
 第一条生成 `evidence/model.json`。其余是分阶段使用的命令示例。专项依次开放形体（face、body）、构件（如 hands、eyes、hair、outfit 和特有部件）、外观与表演（skin、expression、motion）、整角（whole）。同一阶段可并行。以 `next` 的指示为准。进入下一阶段前，对本阶段各项执行 `map 专项 --compare`，逐一看图并 `review-part`、处理反馈。每个 `review.json → items → 专项` 应包含以下内容。
 
 - `before`、`after`、`other_view` 分别指向改前、改后和反证视角的独立图像。`remeasure.before` 和 `remeasure.after` 分别填写各图原坐标的 `axis`、`witness` 与 `path`，锚点方向和复测点次序必须与最初一致。工具只平移、转动、等比缩放，不能消除透视、表情和姿态差异。比较页给出叠线、逐点偏差、距离变化及偏离更远的点。转面或遮挡导致点不对应时先改用可比镜头。
+- 每项 `revisit` 回答 `region / joint / detail / use` 四个实际观察。原始整角对照用 `body.ratio` 的原图裁框。先更新 `revisit` 再执行正式复测，记录改变会更新图板。
+- T、L、F 分别标出颊颌短折、睑缘分段与发束走向的疑点。另看描线 `blockers`、正脸 `levels` 和分束 `locks`。各方面都到对应反证视角核对。
 - `map 专项 --compare` 会按子项返回 `reading`。`findings` 用 D 编号列出距离增加超过读图误差的站位，用 G 编号汇集各子项中其余改后距离仍超过两倍读图误差的站位。两类都要核对全部点，填写 `cause`、`decision` 及 `counter_view`。后者必须是该专项的 `other_view` 相对路径。结论须有反证图支持，视角、遮挡和保护项取舍分别用 `projection`、`occlusion`、`tradeoff`。真实缺陷先返工。没列出文件时无需补造异常。
 - `answers` 逐项沿用原来的 `control`，填写实测 `result` 和改后局部 `proof`。`response` 写变化，`protection` 写保护区复测，`challenge_result` 写反证视角，`rollback_result` 回答退回条件，`limit` 写限制。`decision` 可为 `adopt`、`revert`、`unresolved`。后两种须继续处理，不能报完整候选。若退回后决定用原版，按最终采用的实物重新比较。
 - 整角另填 `width_render`、`after_widths`，保持同尺度同层。上下反向的变化写 `width_explanation`。超出事前容限必须返工，不得改阈值或只写解释。整角的成片和反证图用 PNG。手部提交两手的锚点及掌、背、轻屈，见[字段表](dev/hand-anchors.md)。

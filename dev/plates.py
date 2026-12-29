@@ -8,7 +8,7 @@ from statistics import median
 
 
 import cw as c
-from .comparison import shape_type, register, profiles, turn_reading
+from .comparison import shape_type, register, profiles, turn_reading, segments
 from . import atlas
 
 
@@ -47,11 +47,14 @@ def coords(points):
     return ' '.join(f'{x:.5f},{y:.5f}' for x,y in points)
 
 
-def series(path,curve,col,unit,tip,numbers=True):
+def series(path,curve,col,unit,tip,numbers=True,entry=None):
     parts=[]
     if curve:
-        parts.append(f'<polyline points="{coords(path)}" stroke="{col}" stroke-width="{unit*1.6}" '
-                     'stroke-linejoin="round" fill="none"/>')
+        visible=segments(entry) if entry else [range(len(path))]
+        for indices in visible:
+            pts=coords([path[i] for i in indices])
+            parts.append(f'<polyline points="{pts}" stroke="{col}" stroke-width="{unit*1.6}" '
+                         'stroke-linejoin="round" fill="none"/>')
     for i,(x,y) in enumerate(path,1):
         label=esc(tip[i-1]) if isinstance(tip,list) else esc(tip)
         parts.append(f'<circle cx="{x}" cy="{y}" r="{unit*2.8}" fill="{col}" stroke="white" '
@@ -110,7 +113,7 @@ def overview(w,p,code,entry,axes=None):
         if 'absent' in item or item['source']!=entry:
             continue
         col=COLORS[i%len(COLORS)]
-        ink=series(item['path'],shape_type(key,item)=='curve',col,unit,key,False)
+        ink=series(item['path'],shape_type(key,item)=='curve',col,unit,key,False,item)
         if key==code and axes:
             # Repeat parallels in the dominant direction of the calibration axis.
             u,v=(dx,dy) if abs(dx)>=abs(dy) else (-dy,dx)
@@ -153,8 +156,8 @@ def detail_block(w,p,r=None,measurement=None):
     detail=''
     for stage,title,src,pts,mat,col in phases:
         bg=image_svg(picture(w,src),mat)
-        overlay=series(before,continuous,'#145686',unit,names,False) if mat else ''
-        ink=series(pts,continuous,col,unit,names)
+        overlay=series(before,continuous,'#145686',unit,names,False,item) if mat else ''
+        ink=series(pts,continuous,col,unit,names,entry=item)
         if arc and arc['turn']:
             reading=turn_reading(code,pts,arc['turn'])
             title+=f'　入 {reading["in_deg"]:+.1f}°　出 {reading["out_deg"]:+.1f}°　末 {reading["end_deg"]:+.1f}°'
@@ -242,6 +245,23 @@ def _document(w,k,p,r=None,measurement=None):
         info+=(f'<li><b style="color:{color}">{esc(name)}</b>　{esc(focus["feature"])} → {esc(focus["control"])}</li>')
     primary=esc(atlas.NOTES[method['plate']][0])
     local='首造前' if not compare else '改后复测'
+    study=''
+    if 'coverage' in p:
+        from . import coverage
+        rec=p['coverage']
+        study='<h2>跨尺度复核</h2><table><tr><th>视距</th><th>站位</th><th>首造问题</th><th>实物复看</th></tr>'
+        for kind in (*coverage.SCALES,'use'):
+            chosen=rec[kind]
+            station='整角' if kind=='use' else f"{chosen['focus']}  #{chosen['station']}"
+            question=chosen if kind=='use' else chosen['look']
+            reply=(r or {}).get('revisit',{}).get(kind,'')
+            study+=f'<tr><td>{esc(coverage.NAMES[kind])}</td><td>{esc(station)}</td><td>{esc(question)}</td><td>{esc(reply)}</td></tr>'
+        study+='</table><details><summary>连到测线的专业知识与尚不可见的构造</summary><ul>'
+        for anchor,ids in rec['related'].items():
+            study+=f'<li>{esc(anchor)}　{esc(" · ".join(ids))}</li>'
+        for group in rec['limits']:
+            study+=f'<li>{esc(group["state"])}　{esc(" · ".join(group["ids"]))}　{esc(group["why"])}</li>'
+        study+='</ul></details>'
     defs=''.join(v[1] for v in _images.get().values())
     html_text=f'''<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -252,6 +272,7 @@ def _document(w,k,p,r=None,measurement=None):
 <h1>{esc(k)}　/　{esc(code)}</h1>
 <p>{esc(p["view"])}　·　{esc(p["scale"])}　·　锚点 {anchors}</p>
 <p><b>{primary}</b>　{esc(method["application"])}</p>
+{study}
 <div class="settings"><label><input type="checkbox" checked data-layer="ink">辅助线</label>
 <label><input type="checkbox" checked data-layer="target">叠加参考</label>
 <label><input type="checkbox" checked data-layer="numbers">点号</label>

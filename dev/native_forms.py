@@ -12,6 +12,12 @@ slot. "vertex_group" is a name or list of names whose summed weights must reach
 "min_weight" (default 0.5) at all three corners. Filters intersect. Set
 "opposite" to true in a region for three additional reverse angles.
 
+Optional face.eye_pairs maps "pupil", "inner" and "outer" to two anchors each,
+in front-view screen-left, screen-right order. Each anchor names an "object"
+and a list of "vertices" in its evaluated mesh before surface selection.
+The report gives their mean positions in the same aligned space as the head.
+Use a neutral saved frame for neutral eyes. Input order and pose are preserved.
+
 Uses the loaded frame's evaluated viewport mesh. No object-name heuristics,
 pose corrections, hidden geometry recovery, cap generation or aesthetic verdict.
 Review the selected boundaries in the pictures before interpreting any extrema.
@@ -37,19 +43,39 @@ def _name(x):
     return isinstance(x, str) and x.strip()
 
 
+def _validate_eye_pairs(pairs):
+    if not isinstance(pairs, dict) or set(pairs) != {"pupil", "inner", "outer"}:
+        raise ValueError("face.eye_pairs needs pupil, inner and outer pairs.")
+    for name, pair in pairs.items():
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError(f"eye_pairs.{name} needs two anchors in screen order.")
+        for i, anchor in enumerate(pair):
+            label = f"eye_pairs.{name}[{i}]"
+            if (not isinstance(anchor, dict) or set(anchor) != {"object", "vertices"}
+                    or not _name(anchor["object"])):
+                raise ValueError(f"{label} needs a mesh object and vertices.")
+            indices = anchor["vertices"]
+            if (not isinstance(indices, list) or not indices
+                    or any(type(j) is not int or j < 0 for j in indices)
+                    or len(set(indices)) != len(indices)):
+                raise ValueError(f"{label} needs distinct nonnegative vertex indices.")
+
+
 def validate(config):
     if not isinstance(config, dict) or not config or set(config) - {"face", "body"}:
         raise ValueError("Select face, body or both.")
     for region, spec in config.items():
         keys = {"object", "frame", "material", "vertex_group", "min_weight", "opposite"}
         if region == "face":
-            keys.add("eye_z")
+            keys.update(("eye_z", "eye_pairs"))
         if not isinstance(spec, dict) or set(spec) - keys or not _name(spec.get("object")):
             raise ValueError(f"Check {region} object and field names.")
         if "frame" in spec and not _name(spec["frame"]):
             raise ValueError("frame must identify an object.")
         if region == "face" and not _number(spec.get("eye_z")):
             raise ValueError("Supply finite face.eye_z in frame-local coordinates.")
+        if spec.get("eye_pairs") not in (None, {}):
+            _validate_eye_pairs(spec["eye_pairs"])
         if type(spec.get("opposite", False)) is not bool:
             raise ValueError("opposite must be boolean.")
         if "material" in spec:
@@ -86,6 +112,41 @@ def aligned(vertices, world, frame):
     if not np.isfinite(xyz).all() or np.linalg.matrix_rank(transform) != 3:
         raise ValueError("Invalid surface transform or coordinates.")
     return xyz, float(abs(r[2, 2])), np.linalg.det(transform) < 0
+
+
+def read_eye_pairs(objects, graph, spec):
+    """Read validated anchors once per evaluated mesh, before the first render."""
+    pairs = spec.get("eye_pairs")
+    if not pairs:
+        return {}
+    ref = objects[spec.get("frame", spec["object"])].evaluated_get(graph)
+    if not ref.is_evaluated:
+        raise ValueError("The eye frame must be evaluated in the active view layer.")
+    frame = np.array(ref.matrix_world)
+    result = {key: [None, None] for key in pairs}
+    by_object = {}
+    for key, pair in pairs.items():
+        for side, anchor in enumerate(pair):
+            by_object.setdefault(anchor["object"], []).append((key, side, anchor["vertices"]))
+    for name, anchors in by_object.items():
+        obj = objects.get(name)
+        if obj is None or obj.type != "MESH":
+            raise ValueError(f"Expected an eye anchor mesh in the active view layer: {name}")
+        ob = obj.evaluated_get(graph)
+        if not ob.is_evaluated:
+            raise ValueError(f"Eye anchor mesh is not evaluated: {name}")
+        world = np.array(ob.matrix_world)
+        mesh = ob.to_mesh(preserve_all_data_layers=True, depsgraph=graph)
+        try:
+            for key, side, indices in anchors:
+                if max(indices) >= len(mesh.vertices):
+                    raise ValueError(f"eye_pairs.{key}[{side}] index outside evaluated mesh: {name}")
+                points = np.array([mesh.vertices[i].co[:] for i in indices], dtype=float)
+                xyz, _, _ = aligned(points, world, frame)
+                result[key][side] = xyz.mean(axis=0).tolist()
+        finally:
+            ob.to_mesh_clear()
+    return result
 
 
 def _slot(names, value):
@@ -420,6 +481,7 @@ def main(args):
     graph = bpy.context.evaluated_depsgraph_get()
     objects = bpy.context.view_layer.objects
     snapshots = {k: snapshot(objects, graph, spec) for k, spec in config.items()}
+    eye_pairs = read_eye_pairs(objects, graph, config.get("face", {}))
     for region, spec in config.items():
         xyz, faces, smooth, z_scale, total = snapshots[region]
         eye_z = spec["eye_z"] * z_scale if "eye_z" in spec else None
@@ -427,6 +489,8 @@ def main(args):
         if spec.get("opposite"):
             angles.update({f"{k}-opposite": -v for k, v in ANGLES.items() if v})
         result = measure(xyz, faces, eye_z, angles)
+        if region == "face" and eye_pairs:
+            result["eye_pairs"] = eye_pairs
         centre, span = framing(xyz, angles)
         views = render(region, xyz, faces, smooth, angles, centre, span, out)
         modifiers = objects[spec["object"]].modifiers

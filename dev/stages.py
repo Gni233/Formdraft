@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 import cw as c
-from . import guided as g, findings
+from . import guided as g, findings, paired_eyes
 
 FORM = ('face','body')
 VIEWS = ('front','near','turn','side')
@@ -59,6 +59,8 @@ def configure(w):
     setup={k:dict(object='',frame='') for k in regions(w)}
     if 'face' in setup:
         setup['face']['eye_z']=None
+        if 'eyes' in g.scope(w):
+            setup['face']['eye_pairs']=paired_eyes.selection()
     if setup and not (w/'forms.json').exists():
         g.save(w,'forms.json',setup)
 
@@ -69,6 +71,8 @@ def inputs(w):
     c.require(required and set(cfg)==set(required),'forms.json 含且只含本题必做形体 '+str(required))
     for k,t in cfg.items():
         g.textfields(t,'object frame',k+' 需要实际主体与解剖坐标对象')
+    if 'face' in cfg and 'eyes' in g.scope(w):
+        c.require('eye_pairs' in cfg['face'],'forms.json 缺 face.eye_pairs，需填原生双瞳和内外眦的三对顶点。见 EYES.md。')
     return dict(model=c.digest(g.evidence(w,'staging/character.blend')),
                 config=g.signature(cfg),baseline=g.signature(g.load(w,'review.json')['baseline']))
 
@@ -150,6 +154,13 @@ def form_digest(w,k,rec):
     return g.signature([rec,k,g.issue_list(w,k),g.crew(w)])
 
 
+def eye_report(w,k,report):
+    if k!='face' or 'eyes' not in g.scope(w):
+        return None
+    settings=g.packet(w,'eyes')['focus']['eye.axis']['alignment']
+    return paired_eyes.native(report.get('eye_pairs'),report,settings)
+
+
 def form_notes(w,k,rec):
     r=g.load(w,rec['folder']+'/report.json')['regions'][k]
     alerts=sorted(r['alerts'],key=lambda a:abs(a.get('turn_deg',0)),reverse=True)
@@ -159,7 +170,7 @@ def form_notes(w,k,rec):
     for view in directions[len(VIEWS):]:
         questions[view]='反向观察，对照另一侧的差异。'+questions[view.split('-')[0]]
     flags=' '.join('--'+v for v in directions)
-    return dict(findings=findings.name(k,rec,events) if events else None,
+    return dict(eye_levels=eye_report(w,k,r),findings=findings.name(k,rec,events) if events else None,
                 views={v:rec['folder']+'/'+k+'-'+v+'.png' for v in directions},
                 questions=questions,
                 report=rec['folder']+'/report.json',alerts=len(alerts),
@@ -176,6 +187,11 @@ def validate_notes(w,k,r,rec):
               len({r['views'][v].strip() for v in directions})==len(directions) and c.filled(r['finding']),
               k+' 要有各个实际视角各自的判断和截面结论')
     c.require(r['verdict'] in ('adopt','reject'),'选择 --verdict adopt 或 reject')
+    if k=='face' and r['verdict']=='adopt':
+        raw=g.load(w,rec['folder']+'/report.json')['regions'][k]
+        levels=eye_report(w,k,raw)
+        if levels:
+            paired_eyes.checked(levels,'原生头坐标')
 
 
 def review_form(w,a):

@@ -7,6 +7,8 @@ description: 从文字或获准的图片制作、修改和检查可编辑的写�
 
 **建前、复测两次都必须把合格测绘图逐张展示在用户会话。** 用 `show-maps --phase survey` 和 `show-maps --phase compare` 取齐 `required_images`，可分批发。先发图，再据实 `record-show`，无需用户回复。只给路径、缩略拼图、HTML 或写“已测绘”都不算。
 
+**两遍独立观察后，每个专项先运行 `coverage 专项`。** 按[各尺度测绘](COVERAGE.md)逐件找支承、接合和微形。首造前解决[正脸中线与平行线](EYES.md)、[睑缘直弯](LIDS.md)、[颊颌肤缘](CHEEKS.md)、[二次分束](HAIR.md)和[描线的原生与交换件显示](LINEWORK.md)。看不到就注明，另做设计或核实。建后检查原生灰模、同位置三列图和实际展示尺寸。
+
 # 开工前
 
 先做[九站比较练习](COMPARE.md)，学会从误差方向找原因。按 [流程](PROCESS.md) 先 `start`、`team` 和两次独立观察。每次 `claim` 后按 `open_images` 亲看[对应图板](examples/plates/README.md)。地图中每条线都要回答本题的一个构造决定，写回 `focus` 和 `method`。首造前运行 `map`，改后运行同一专项的 `map --compare`。

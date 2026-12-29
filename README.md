@@ -4,6 +4,8 @@
 
 **建前、复测两次都必须把合格测绘图逐张展示在用户会话。** 用 `show-maps --phase survey` 和 `show-maps --phase compare` 取齐 `required_images`，可分批发。先发图，再据实 `record-show`，无需用户回复。只给路径、缩略拼图、HTML 或写“已测绘”都不算。
 
+**两遍独立观察后，每个专项先运行 `coverage 专项`。** 按[各尺度测绘](COVERAGE.md)逐件找支承、接合和微形。首造前解决[正脸中线与平行线](EYES.md)、[睑缘直弯](LIDS.md)、[颊颌肤缘](CHEEKS.md)、[二次分束](HAIR.md)和[描线的原生与交换件显示](LINEWORK.md)。看不到就注明，另做设计或核实。建后检查原生灰模、同位置三列图和实际展示尺寸。
+
 给 AI 和角色作者共用的三维角色建模工作流。从文字或获准使用的参考图出发，把造型判断落实到可修改的 Blender 工程，再用同一角色、不同视角检查结果。写实和风格化角色分别选结构。
 
 **给自己的 AI**　打开 [AGENTS.md](AGENTS.md) 和 [SKILL.md](SKILL.md)，把委托放在下面这段话后面。

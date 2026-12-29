@@ -35,6 +35,15 @@ def deviations(profiles):
                                 uncertainty=profile['uncertainty_px'],remaining=residual))
     for i,event in enumerate(pending,1):
         events['G%02d'%i]=event
+    # A short turn can disappear even when all positions pass. Keep this
+    # independent of peak/rms and include the source uncertainty in the record.
+    for key,prefix in (('edge','T'),('lid','L'),('locks','F')):
+        number=0
+        for code,profile in profiles.items():
+            for event in profile.get(key,{}).get('events',[]):
+                number+=1
+                events[prefix+'%02d'%number]=dict(focus=code,detail=event,
+                                                 uncertainty=profile['uncertainty_px'])
     return events
 
 

@@ -72,6 +72,11 @@ def precision(k,p):
         path=item['path']
         err=spec['uncertainty_px']
         c.require(math.dist(*spec['axis'])>=4*err,code+' 标尺过短，换可辨的远距稳定锚点')
+        if cmp.is_lid(code):
+            if not any(s['kind'] in ('line','curve') for s in item['lid']['spans']):
+                c.require(item['arc']['basis']=='designed' or str(item.get('occlusion','')).strip(),
+                          code+' 整条模糊的睑缘需要说明遮挡或单列设计稿')
+            continue
         if cmp.shape_type(code,item)!='curve' or (is_arc(code) and not item['arc']['turn']):
             continue
         distances=[math.dist(a,b) for a,b in zip(path,path[1:])]
@@ -226,8 +231,10 @@ def overview(board,d,w,p):
 
 
 def plots(w,phase):
+    from . import detail_plates, scale_plates
     items=[]
     packets={k:g.packet(w,k) for k in g.scope(w)}
+    review={}
     if phase=='survey':
         whole=packets['whole']
         if whole.get('turnaround'):
@@ -248,6 +255,9 @@ def plots(w,phase):
                 cells.append((k,code,one,rec))
         for i in range(0,len(cells),4):
             items.append(('comparison',cells[i:i+4]))
+    items.extend(detail_plates.pages(packets,review))
+    items.extend(scale_plates.pages(packets,review))
+    if phase=='compare':
         for k in g.stages.regions(w):
             items.append(('forms',k))
             if g.load(w,'forms.json')[k].get('opposite'):
@@ -280,7 +290,8 @@ def features(board,d,w,cells):
             xy=panel(board,w,v['source'],(left,y+34,540,406),bounds)
             for line in extra:
                 d.line([xy(pt) for pt in line],width=2,fill=VIOLET)
-            trace(d,xy,path,col,cmp.shape_type(code,v)=='curve')
+            for segment in cmp.segments(v):
+                trace(d,xy,[path[t] for t in segment],col,cmp.shape_type(code,v)=='curve' and len(segment)>1)
         note=v['feature']
         if 'arc' in v:
             note=v['arc']['basis']+' · '+v['arc']['layer']+'   '+note
@@ -298,7 +309,7 @@ def comparisons(board,d,w,cells):
         record=cmp.compare(p,r,{name:g.pic(w,r[name]) for name in cmp.PHASES})
         points=[path]+[cmp.register(record['matrices'][name],r['remeasure'][name]['path']) for name in cmp.PHASES]
         groups=two_sides(code,src,points[1:])
-        panels=groups or [(list(range(len(path))),box([q for col in points for q in col]))]
+        panels=groups or [(list(indices),box([q for col in points for q in col])) for indices in cmp.segments(src)]
         peak_i=max(range(len(path)),key=lambda n:record['stations'][n]['after']['distance'])
         peak=record['stations'][peak_i]
         text(d,42,y,code+'    /    '+str(len(path))+' pts     ± '+str(scale['uncertainty_px'])+' px',size=27,bold=True,limit=800)
@@ -314,8 +325,9 @@ def comparisons(board,d,w,cells):
             for part,(ids,bounds) in enumerate(panels):
                 width=266 if groups else 540
                 l=left+part*274
-                xy=panel(board,w,img,(l,y+31,width,395),bounds,record['matrices'].get(name))
-                is_curve=cmp.shape_type(code,src)=='curve'
+                if groups or part==0:
+                    xy=panel(board,w,img,(l,y+31,width,395),bounds,record['matrices'].get(name))
+                is_curve=cmp.shape_type(code,src)=='curve' and len(ids)>1
                 if j:
                     target=[xy(path[t]) for t in ids]
                     if is_curve:
@@ -358,8 +370,13 @@ def gray(board,d,w,k,opposite=False):
 
 
 def draw_page(w,row,token,i,total):
+    from . import detail_plates, scale_plates
     kind,data=row
-    if kind=='turnaround':
+    if kind in detail_plates.TITLES:
+        b=detail_plates.draw(w,row,token,i,total)
+    elif kind in ('ranges','distance'):
+        b=(scale_plates.inspect if kind=='ranges' else scale_plates.distance)(w,data,token,i,total)
+    elif kind=='turnaround':
         b,d=sheet('三视图   /   中轴与同名横宽','Aligned views and widths',token,i,total,
                   1444+42*len(data['turnaround']['front']['levels']))
         overview(b,d,w,data)
@@ -389,7 +406,7 @@ def fingerprint(w,phase):
 
 def packet_key(phase,data):
     """A new renderer has its own paths, keeping prior read-only plates intact."""
-    return phase+'-r2-'+data[:16]
+    return phase+'-r3-'+data[:16]
 
 
 def show(w,a):

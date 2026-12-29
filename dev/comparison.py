@@ -2,6 +2,7 @@
 import math
 from .assignments import is_arc
 from .observations import evidence_points
+from . import paired_eyes, cheek_trace, lid_profile
 
 # Use these only for uninterrupted contours. Secondary points can be disjoint.
 CURVES = {
@@ -15,6 +16,24 @@ def first_method(plate):
 
 
 PHASES = ('before','after')
+
+
+def is_lid(code):
+    return code.startswith(('eye.fissure.','eye.lower.'))
+
+
+def gaps(item):
+    return {s['stations'][0] for s in item.get('lid',{}).get('spans',[])
+            if s.get('kind')=='gap'}
+
+
+def segments(item):
+    """Return visible ranges of station indices, never a stroke across hidden lid."""
+    start=0
+    for end in sorted(gaps(item)):
+        yield range(start,end)
+        start=end
+    yield range(start,len(item['path']))
 
 
 def arc_template():
@@ -54,12 +73,17 @@ def remeasure(p):
     result={}
     for code,one,_ in profiles(p):
         row={name:dict(axis=[],path=[]) for name in PHASES}
+        if code=='eye.axis':
+            for sample in row.values():
+                sample['grid']=paired_eyes.grid_template()
         if 'witness' in one['method']:
             for sample in row.values():
                 sample['witness']=[]
         if is_arc(code):
             for sample in row.values():
                 sample['layer']=''
+                if 'edge' in p['focus'][code]:
+                    sample['edge']=cheek_trace.remeasure(p['focus'][code]['edge'])
         if code==p['method']['focus']:
             result.update(row)
         else:
@@ -99,6 +123,9 @@ def trace(code,item,size):
     if is_arc(code):
         if shape_type(code,item)!='curve':
             raise ValueError(code+' 只描连续可见的一段，断口另起同前缀子项')
+        if is_lid(code) and not item['arc']['turn']:
+            evidence_points(path,size,code,True)
+            return dict(segments='按 lid.spans 分段复核，不指定单一转向。')
         if item['arc']['turn']==[] and str(item.get('occlusion','')).strip():
             evidence_points(path,size,code,False)
             if any(a==b for a,b in zip(path,path[1:])):
@@ -111,11 +138,16 @@ def trace(code,item,size):
         raise ValueError(code+' 需两段以上的形态变化。每段保留两端和中间实测点，遮挡处断开另记。')
     if any(a==b for a,b in zip(path,path[1:])):
         raise ValueError(code+' 连续路径中出现重复采样点')
-    errors=[segment_distance(path[i-1],path[i+1],path[i]) for i in range(1,len(path)-1)]
+    hidden=gaps(item)
+    errors=[segment_distance(path[i-1],path[i+1],path[i]) if i not in hidden and i+1 not in hidden else 0.
+            for i in range(1,len(path)-1)]
     worst=max(range(len(errors)),key=errors.__getitem__)
     result=dict(omit_index=worst+2,omit_error_px=round(errors[worst],4))
     if is_arc(code):
         result.update(turn=turn_reading(code,path,item['arc']['turn']))
+        a,b=item['arc']['turn']
+        if hidden.intersection(range(a-1,b+1)):
+            raise ValueError(code+' 不可跨越眼睑遮挡算入出角。将 turn 留空，改用 lid.spans 分段。')
     return result
 
 
@@ -146,7 +178,8 @@ def check_frame(code,method,entry,where='参考'):
     for name,t in zip('ABC',marks):
         nearest=min(math.dist(t,p) for p in path)
         if curve and len(path)>1:
-            nearest=min(nearest,min(segment_distance(a,b,t) for a,b in zip(path,path[1:])))
+            nearest=min([nearest]+[segment_distance(path[i-1],path[i],t)
+                                   for i in range(1,len(path)) if i not in gaps(entry)])
         if nearest<=u:
             raise ValueError(f'{code} {where} 标记 {name} 距待测站或连续弧仅 {nearest:.2f} px。'
                              '用待测点对齐会消去它的偏差，用它校验会混淆改形与相机。'
@@ -169,6 +202,16 @@ def calibrate(packet,size):
     if 'witness' in method:
         check_witness(method['witness'],method['axis'],size,code)
         check_frame(code,method,entry)
+    if code=='eye.axis':
+        result['levels']=paired_eyes.source(entry,method)
+        result['grid']=paired_eyes.grid(entry,method['axis'],size)
+        result['neutral']=paired_eyes.construction(entry['path'],method['axis'],entry['alignment']['target_deg'])
+    if is_lid(code):
+        if entry['lid']['layer']!=entry['arc']['layer']:
+            raise ValueError(code+' lid.layer 与 arc.layer 须量同一条边。')
+        result['lid']=lid_profile.read(code,entry['path'],entry['lid'],tol)
+    if code.startswith('head.cheek.') and 'edge' in entry:
+        result['edge']=cheek_trace.read(code,entry['path'],entry['edge'],size,tol)
     return result
 
 
@@ -286,6 +329,30 @@ def compare(p,r,dimensions):
         result['turns']={key:turn_reading(code,line,arc['turn'])
                          for key,line in dict(reference=path,**aligned).items()} if arc['turn'] else None
         result['occlusion']=original.get('occlusion')
+    if code=='eye.axis':
+        levels={'reference':paired_eyes.source(original,method)}
+        grid={'reference':paired_eyes.grid(original,method['axis'],(float('inf'),)*2)}
+        for key in PHASES:
+            t=r['remeasure'][key]
+            grid[key]=paired_eyes.grid(t,t['axis'],dimensions[key],math.hypot(*matrices[key][:2]))
+            levels[key]=paired_eyes.measure(t['path'],t['axis'],original['alignment']['target_deg'],
+                                            source_error=.5,neutral=True)
+        result['levels']=levels
+        result['grid']=grid
+    if is_lid(code):
+        lid=original['lid']
+        reads=[lid_profile.read(code,path,lid,threshold)]
+        reads.extend(lid_profile.read(code,aligned[n],lid,threshold,observed=True) for n in PHASES)
+        result['lid']=lid_profile.compare(code,*reads,threshold)
+    if code.startswith('head.cheek.') and 'edge' in original:
+        # These are local, unregistered edge probes. Scale their uncertainty as well.
+        reads=[cheek_trace.read(code,path,original['edge'],(float('inf'),)*2,threshold)]
+        for key in PHASES:
+            sample=r['remeasure'][key]
+            scale=math.hypot(*matrices[key][:2])
+            reads.append(cheek_trace.read(code,sample['path'],sample.get('edge'),
+                                          dimensions[key],threshold/scale))
+        result['edge']=cheek_trace.compare(code,*reads,threshold,matrices=matrices)
     result['witness_px']=witnesses
     result['reading']=reading(code,result)
     return result

@@ -33,6 +33,12 @@ def seal_id(doc):
     return 'FD-'+'-'.join(token[i:i+6] for i in range(0,24,6))
 
 
+def image_payload(path):
+    """Keep original color/pixel chunks intact while omitting local render stamps."""
+    from .native_forms import png_without_stamps
+    return png_without_stamps(path.read_bytes())
+
+
 def manifest(w,index,approval):
     c.require(current(w,index,approval),'负责人复核与当前版本不符')
     # Do not package the private brief, references, team identities or local paths.
@@ -41,7 +47,9 @@ def manifest(w,index,approval):
               review=approval['review'],approval=g.signature(approval),limits=approval['limits'],
               parts=parts,forms=sorted(index['forms']),resolutions=len(index['resolved']),
               omitted=sorted(i[0] for i in index['limits']),art_accepted=False,
-              files={name:index['files'][g.evidence(w,rel).relative_to(w).as_posix()]
+              files={name:(hashlib.sha256(image_payload(g.evidence(w,rel))).hexdigest()
+                           if name.endswith('.png') else
+                           index['files'][g.evidence(w,rel).relative_to(w).as_posix()])
                      for name,rel in artifacts(w).items()})
     return dict(data,seal_id=seal_id(data))
 
@@ -172,7 +180,11 @@ def _publish(w,doc):
         path=draft/(doc['seal_id']+'.zip')
         with ZipFile(path,'x',compression=ZIP_STORED) as z:
             for name,rel in artifacts(w).items():
-                z.write(g.evidence(w,rel),name)
+                source=g.evidence(w,rel)
+                if name.endswith('.png'):
+                    z.writestr(name,image_payload(source))
+                else:
+                    z.write(source,name)
             z.writestr('completion.png',visual)
             z.writestr('receipt.json',json.dumps(receipt,ensure_ascii=False,indent=2))
         _check_zip(path,doc,visual)

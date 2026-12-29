@@ -164,7 +164,7 @@ class Process(unittest.TestCase):
         cw.dump(p,data)
         result=self.cli('map','face','--compare')
         entries=cw.read(self.w/result['findings'])
-        self.assertEqual(list(entries),['G01'])
+        self.assertEqual(list(entries),['G01','T01','T02','T03'])
         self.assertEqual(entries['G01']['measured']['after'],11)
         self.locked('review-part','face','--by',seed.REVIEWER,'--finding','未产生退步，忽略原有偏差')
 
@@ -185,8 +185,8 @@ class Process(unittest.TestCase):
         self.locked('review-part','face','--by',seed.REVIEWER,'--finding','只看均值，强行采用')
         filepath=self.w/result['findings']
         entries=cw.read(filepath)
-        for receipt in entries.values():
-            receipt.update(counter_view='evidence/before.png',cause='首尾不变，另角确认',decision='projection')
+        for key,receipt in entries.items():
+            receipt.update(counter_view='evidence/before.png',cause=key+' 首尾不变，另角确认',decision='projection')
         cw.dump(filepath,entries)
         self.locked('review-part','face','--by',seed.REVIEWER,'--finding','错误的反证图')
         for receipt in entries.values():
@@ -204,7 +204,7 @@ class Process(unittest.TestCase):
         source=entries[0][1]
         spec=source['method']
         detail=source['focus'][spec['focus']]
-        pair={stage:dict(axis=spec['axis'],witness=[6,190],path=detail['path'],layer='ink')
+        pair={stage:dict(axis=spec['axis'],witness=[6,190],path=detail['path'],layer='ink',edge=detail['edge'])
               for stage in ('before','after')}
         sizes={'before':(900,300),'after':(900,300)}
         same=guided.comparison.compare(source,dict(remeasure=pair),sizes)
