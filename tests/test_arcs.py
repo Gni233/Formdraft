@@ -1,7 +1,10 @@
 """Small synthetic counterexamples. No character, camera fit, or aesthetic score."""
 import unittest
 from copy import deepcopy
-from unittest.mock import patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PIL import Image
 
 from dev import comparison as cmp, plates
 from dev.assignments import TASKS, routes, is_arc
@@ -53,10 +56,16 @@ class Arcs(unittest.TestCase):
             turns=profiles[key]['turns']
             self.assertNotEqual(turns['reference']['out_deg'],turns['after']['out_deg'])
             self.assertEqual(turns['reference']['end_deg'],turns['after']['end_deg'])
-        with patch.object(plates,'picture',return_value=(*SIZE,'data:,')):
-            html=plates.document(None,'face',p,r,profiles).decode()
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for i,name in enumerate(('ref','old','new')):
+                Image.new('RGB',SIZE,(128+i,140,150)).save(root/name,'PNG')
+            html=plates.document(root,'face',p,r,profiles).decode()
         self.assertEqual(html.count('class="detail"'),3)
         self.assertEqual(html.count('金色标记'),2)
+        self.assertEqual(html.count('class="cuts"'),3)
+        self.assertIn('#808c96ff',html)
+        self.assertEqual(html.count('data:image/png;base64,'),3)
 
     def test_missing_side_or_substituted_layer(self):
         p,r=fixture()

@@ -6,7 +6,7 @@ import math
 import re
 
 import cw as c
-from . import comparison as cmp, guided as g, release
+from . import comparison as cmp, guided as g, release, origins
 from .assignments import is_arc
 
 
@@ -215,7 +215,8 @@ def overview(board,d,w,p):
         v=views[name]
         levels=sorted((row[0],label,*row[1:]) for label,row in v['levels'].items())
         left=40+i*560
-        text(d,left,152,('正面','侧面','背面')[i],name.upper(),28,TEAL,True)
+        zh,en=origins.tag(w,v['source'])
+        text(d,left,152,('正面','侧面','背面')[i]+'   /   '+zh,name.upper()+'   /   '+en,28,TEAL,True)
         xy=panel(board,w,v['source'],(left,194,540,1140),boxes[name])
         trace(d,xy,v['axis'],VIOLET)
         for j,(y,label,l,r) in enumerate(levels):
@@ -258,20 +259,33 @@ def plots(w,phase):
     items.extend(detail_plates.pages(packets,review))
     items.extend(scale_plates.pages(packets,review))
     if phase=='compare':
+        from . import display_match, first_look
+        ids=g.load(w,'evidence/model.json')['digests']
+        doc=g.load(w,first_look.paths(ids)[0])
+        for group in first_look.groups(doc):
+            items.append(('looking',(doc,group)))
+        for view in display_match.pairs(review['whole']):
+            items.append(('display',view))
         for k in g.stages.regions(w):
             items.append(('forms',k))
+            if k=='face' and 'fringe' in g.load(w,'forms.json')[k]:
+                n=len(g.load(w,'forms.json')[k]['fringe']['levels'])
+                items.extend(('sections',start) for start in range(0,n,3))
             if g.load(w,'forms.json')[k].get('opposite'):
                 items.append(('opposite',k))
     return items
 
 
 def features(board,d,w,cells):
+    sources=origins.registry(w)
     for i,(k,code,v,p) in enumerate(cells):
         left=40+i%3*560
         y=146+i//3*580
         col=PALETTE[i%len(PALETTE)]
         path=v['path']
-        text(d,left,y,code+'   /   '+str(len(path))+' pts',size=26,color=col,bold=True,limit=535)
+        zh,en=origins.LABELS[sources.get(v['source'],'unknown')]
+        text(d,left,y,code+'   /   '+str(len(path))+' pts',size=25,color=col,bold=True,limit=386)
+        text(d,left+398,y,zh,en,21,TEAL if en=='input' else RUST,True,140)
         extra=[]
         if code=='body.ratio' and p.get('width_source')==v['source']:
             for band in ('shoulder','waist','lower'):
@@ -301,6 +315,7 @@ def features(board,d,w,cells):
 
 
 def comparisons(board,d,w,cells):
+    sources=origins.registry(w)
     for i,(k,code,p,r) in enumerate(cells):
         y=147+i*515
         src=p['focus'][code]
@@ -340,8 +355,9 @@ def comparisons(board,d,w,cells):
                     x0,y0=xy(points[j][peak_i])
                     for radius,col,stroke in [(13,WHITE,4),(12,INK,2)]:
                         d.ellipse((x0-radius,y0-radius,x0+radius,y0+radius),outline=col,width=stroke)
-            en=name+('  L  /  R' if groups else '')
-            label=(f"参考  #{peak_i+1}   {peak['id']}" if j==0 else
+            zh,eng=origins.LABELS[sources.get(src['source'],'unknown')]
+            en=(name if j else eng)+('  L  /  R' if groups else '')
+            label=(f"{zh}  #{peak_i+1}   {peak['id']}" if j==0 else
                    f"{('改前' if j==1 else '改后')}    Δx {peak[name]['dx']:+.2f}    Δy {peak[name]['dy']:+.2f}")
             text(d,left,y+454,label,en+'  #'+str(peak_i+1),23,color,True,535)
             if groups:
@@ -376,12 +392,23 @@ def draw_page(w,row,token,i,total):
         b=detail_plates.draw(w,row,token,i,total)
     elif kind in ('ranges','distance'):
         b=(scale_plates.inspect if kind=='ranges' else scale_plates.distance)(w,data,token,i,total)
+    elif kind=='looking':
+        from . import first_look
+        b=first_look.plate(w,*data,i,total,token)
+    elif kind=='display':
+        from . import display_match
+        b=display_match.plate(w,data,token,i,total)
+    elif kind=='sections':
+        from . import strand_plates
+        folder=g.load(w,'evidence/forms.json')['folder']
+        rows=g.load(w,folder+'/report.json')['regions']['face']['fringe']['rows']
+        b=strand_plates.plate(rows[data:data+3],token,i,total)
     elif kind=='turnaround':
         b,d=sheet('三视图   /   中轴与同名横宽','Aligned views and widths',token,i,total,
                   1444+42*len(data['turnaround']['front']['levels']))
         overview(b,d,w,data)
     elif kind=='features':
-        b,d=sheet('建前测绘   /   原图采样','Measured features',token,i,total,142+580*math.ceil(len(data)/3))
+        b,d=sheet('建前测绘   /   取点与来源','Measured features and sources',token,i,total,142+580*math.ceil(len(data)/3))
         features(b,d,w,data)
     elif kind=='comparison':
         b,d=sheet('同标尺复测   /   三列对照','Registered comparison',token,i,total,138+515*len(data))
@@ -406,7 +433,7 @@ def fingerprint(w,phase):
 
 def packet_key(phase,data):
     """A new renderer has its own paths, keeping prior read-only plates intact."""
-    return phase+'-r3-'+data[:16]
+    return phase+'-r4-'+data[:16]
 
 
 def show(w,a):

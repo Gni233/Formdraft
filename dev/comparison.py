@@ -2,12 +2,12 @@
 import math
 from .assignments import is_arc
 from .observations import evidence_points
-from . import paired_eyes, cheek_trace, lid_profile
+from . import paired_eyes, cheek_trace, lid_profile, side_profile, fringe, hair_flow, facial_marks
 
 # Use these only for uninterrupted contours. Secondary points can be disjoint.
 CURVES = {
     'head.cheek','head.mandible','head.vault','face.corner','eye.fissure','eye.upperlash',
-    'eye.brow','hair.lock','hair.part','garment.hem','garment.collar'
+    'eye.brow','hair.lock','hair.part','hair.temple','hair.tip','garment.hem','garment.collar'
 }
 
 
@@ -73,6 +73,9 @@ def remeasure(p):
     result={}
     for code,one,_ in profiles(p):
         row={name:dict(axis=[],path=[]) for name in PHASES}
+        if code==hair_flow.CODE:
+            for sample in row.values():
+                sample['extra_lines']=None
         if code=='eye.axis':
             for sample in row.values():
                 sample['grid']=paired_eyes.grid_template()
@@ -202,6 +205,14 @@ def calibrate(packet,size):
     if 'witness' in method:
         check_witness(method['witness'],method['axis'],size,code)
         check_frame(code,method,entry)
+    if code==side_profile.CODE:
+        result['profile']=side_profile.read(entry,entry['path'],tol)
+    if code in fringe.CODES:
+        result['fringe']=fringe.read(entry,entry['path'],tol)
+    if code==hair_flow.CODE:
+        result['flow']=hair_flow.read(entry,entry['path'],tol)
+    if code in facial_marks.TITLES:
+        result['facial']=facial_marks.read(code,entry,entry['path'],tol)
     if code=='eye.axis':
         result['levels']=paired_eyes.source(entry,method)
         result['grid']=paired_eyes.grid(entry,method['axis'],size)
@@ -255,12 +266,24 @@ def reading(code,result):
         difficulty+=' 邻域退步站 '+', '.join(changes)+'。'
     if code.startswith('head.cheek'):
         advice='从颏底回追到外眶下方。核对转向区的入出角，再查同高横切的支撑点。正面局部外偏而小斜面出现平台时，先分开侧墙宽度和前后支撑，保护颏底。'
+    elif code==side_profile.CODE:
+        advice='先看正侧图上胸、最前段、下弧和腰封接点在同高度的偏差，再比相对端点的前出量。整体偏移查体态，连续几层同向偏浅查上坡与下弧支撑。扣件、衣缘、衣下支撑另看。'
     elif code.startswith(('body.bust','body.waist','body.ratio','body.shoulder')):
         advice='对照肩袖、躯干和下段同层横宽，分开左右偏差。查看侧面与横切的前后极值。若衣缘外移而人体稳定，调整纸样和松量。'
     elif code.startswith(('body.palm','body.thumb','body.fingers','body.forearm')):
         advice='先对照解剖左右、掌背、拇根与食指根，换角核对甲面和轻屈，排除相机镜像和腕部旋转。'
+    elif code in facial_marks.EYES:
+        advice='核对墨尖、眼白终点、下笔的收尾是否分开。逐段看外睫宽度和进入下睑的方向。睁眼、半闭、全闭和侧看都要辨明层次。'
+    elif code in (facial_marks.RIM,facial_marks.TEETH):
+        advice='以口角弦为局部横向，分别量上口缘的拱高、齿白两端留白和齿白高度。再缩回整脸，核对相同表情下的嘴角、舌面和牙弓层序。'
     elif code.startswith(('eye.','rig.lids','rig.gaze')):
         advice='先固定眼位、头姿和视线。分别对照内外端、弧顶高与横位置，再看斜面眼白、眼睑接触和睫毛投影。'
+    elif code==hair_flow.CODE:
+        advice='把同高外宽拆成两侧发缘和内部主线的位置。沿每条线从起点跟到转向、收尾，逐层关闭描边、附加笔触和材质定位多线。保留支撑外弧，另核对发束搭接。'
+    elif code in ('hair.tip','hair.temple'):
+        advice='从末段前的稳定截面沿原走向收束。对照临近两束的留白、错落和末端转向。查侧视与斜面有没有折返、并团或遮住口角。'
+    elif code in fringe.CODES:
+        advice='分别读眉上、近眼的开窗宽度，检查分叉开始高度和末端转向。正面合格仍要转侧面看眼尾。侧面挡眼时先找最靠前的束缘，保护正面发梢。'
     elif code.startswith(('hair.','garment.','rig.attachment')):
         advice='先比根部和接缝位置，再比中段、末端和负形。用侧背面区分前后遮挡与真实宽度，保护挂点。'
     elif code.startswith('look.'):
@@ -353,6 +376,14 @@ def compare(p,r,dimensions):
             reads.append(cheek_trace.read(code,sample['path'],sample.get('edge'),
                                           dimensions[key],threshold/scale))
         result['edge']=cheek_trace.compare(code,*reads,threshold,matrices=matrices)
+    if code==side_profile.CODE:
+        result['profile']=side_profile.compare(original,aligned,threshold)
+    if code in fringe.CODES:
+        result['fringe']=fringe.compare(original,aligned,threshold)
+    if code==hair_flow.CODE:
+        result['flow']=hair_flow.compare(original,aligned,threshold,r['remeasure'],dimensions,matrices)
+    if code in facial_marks.TITLES:
+        result['facial']=facial_marks.compare(code,original,aligned,threshold)
     result['witness_px']=witnesses
     result['reading']=reading(code,result)
     return result

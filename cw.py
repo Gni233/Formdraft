@@ -85,6 +85,7 @@ def _image_signature(path,file_hash):
     except ImportError as exc:
         raise ValueError('制作需 Pillow，请在项目环境按 requirements.txt 安装。') from exc
     with Image.open(path) as im:
+        require(im.info.get('formdraft_purpose')!='practice','练习图不能用作原图、设计或本题实物证据')
         im.verify()
     with Image.open(path) as im:
         im.thumbnail((320,320))

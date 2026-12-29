@@ -73,13 +73,14 @@ def describe(items,paths,size=None):
             rows[key]['root']=station(spine('guide',paths[parent]),p[0])
         if kind=='gap':
             rows[key]['gap_px']=round(math.dist(*p),4)
-        if kind=='hook':
+        if kind in ('guide','tip','hook'):
             # Direction at the turn is signed. A terminal drawn through
             # the turn and a returning hook must never become equivalent.
             a,b,c=p[-3:]
             u,v=b[0]-a[0],b[1]-a[1]
             x,y=c[0]-b[0],c[1]-b[1]
             rows[key]['turn_deg']=round(math.degrees(math.atan2(u*y-v*x,u*x+v*y)),3)
+            rows[key]['end_span_px']=round(min(math.hypot(u,v),math.hypot(x,y)),4)
     need(any(r['kind']=='guide' for r in rows.values()),'先画母束的根、宽度截线、转向和收尾')
     return rows
 
@@ -162,8 +163,10 @@ def compare(p,r,profiles,picture):
                     report['blockers'].append(f'{view} {key} 的横宽或留白消失')
             if 'turn_deg' in src:
                 angles=[m[key]['turn_deg'] for m in (reference,old,new)]
-                if abs(math.remainder(angles[-1]-angles[0],360))>30:
-                    facts['hook_deg']=angles
+                if min(src['end_span_px'],after['end_span_px'])<=2*u:
+                    facts['uncertain_tip_span_px']=[m[key]['end_span_px'] for m in (reference,old,new)]
+                elif abs(math.remainder(angles[-1]-angles[0],360))>30:
+                    facts['hook_deg' if src['kind']=='hook' else 'tip_turn_deg']=angles
             def residual(target):
                 return [round(math.dist(a,b),3) for a,b in zip(src['path'],target[key]['path'])]
             prev,current=residual(old),residual(new)

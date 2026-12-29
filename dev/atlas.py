@@ -42,15 +42,21 @@ ROUTES = {
 ALIASES = {
     'whole':'整角 全身 比例 肩宽 测绘 身材 头身 体型 设计 肩腰',
     'hands':'手掌 拇指 指甲 掌向 手部 手指 掌背 桡侧 腕口 手腕',
-    'body':'身体 躯干 膝盖 站姿 背脊 肩膀 腿部',
-    'face':'颏尖 下巴 下颌 颊 脸型 头型 正脸 面部 侧脸 眼眶',
-    'eyes':'眼睛 睫毛 眼裂 虹膜 瞳孔 眼尾 眼角 眼皮 双眼皮 眼睑',
-    'hair':'头发 刘海 发丝 发际 发量 鬓角 后脑 发型',
+    'body':'身体 躯干 膝盖 站姿 背脊 肩膀 腿部 侧胸 胸形',
+    'face':'颏尖 下巴 下颌 颊 脸型 头型 正脸 面部 侧脸 眼眶 口角 唇 齿白 牙 嘴',
+    'eyes':'眼睛 睫毛 眼裂 虹膜 瞳孔 眼尾 眼角 眼皮 双眼皮 眼睑 外眦',
+    'hair':'头发 刘海 发丝 发际 发量 鬓角 后脑 发型 发冠 额发 发梢',
     'outfit':'服装 袖口 领口 纸样 衣服 鞋子',
     'badge':'标志 纹章 扣饰 花纹 标识 徽章 编结',
     'skin':'妆容 皮肤 材质 亮带 反光 肤色 高光',
     'expression':'表情 眨眼 口型 闭眼 眼动',
-    'motion':'运动 绑定 动作 物理 随动 回稳'}
+    'motion':'运动 绑定 动作 物理 随动 回稳 动捕 行走 步态 重定向'}
+
+PRACTICE={
+    'eyes':('01-lash.png',),
+    'face':('02-mouth.png',),
+    'hair':('03-crown.png','05-layers.png'),
+    'body':('04-profile.png',)}
 
 
 def lookup(text, ids=()):
@@ -86,6 +92,8 @@ def show(k):
     else:
         keys=[k] if k else list(ROUTES)
     print('从仓库根打开原图，首图看方法，辅图看它漏掉的角度。只迁移方法，不沿用人物、数值或图像。')
+    if any(name in PRACTICE for name in keys):
+        print('另看 plan 生成的 practice/ 对应构造示意。独立练习用 python -m examples.measurements work/lessons，输出到新目录。')
     seen=set()
     for name in keys:
         for item in for_part(name):

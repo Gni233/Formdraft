@@ -67,7 +67,7 @@ def validate(config):
     for region, spec in config.items():
         keys = {"object", "frame", "material", "vertex_group", "min_weight", "opposite"}
         if region == "face":
-            keys.update(("eye_z", "eye_pairs"))
+            keys.update(("eye_z", "eye_pairs", "fringe"))
         if not isinstance(spec, dict) or set(spec) - keys or not _name(spec.get("object")):
             raise ValueError(f"Check {region} object and field names.")
         if "frame" in spec and not _name(spec["frame"]):
@@ -76,6 +76,8 @@ def validate(config):
             raise ValueError("Supply finite face.eye_z in frame-local coordinates.")
         if spec.get("eye_pairs") not in (None, {}):
             _validate_eye_pairs(spec["eye_pairs"])
+        if "fringe" in spec:
+            fringe_config(spec["fringe"])
         if type(spec.get("opposite", False)) is not bool:
             raise ValueError("opposite must be boolean.")
         if "material" in spec:
@@ -232,6 +234,101 @@ def boundary_edges(xyz, faces):
     ids, counts = np.unique(ids, return_counts=True)
     a, b = np.divmod(ids[counts != 2], len(xyz))
     return xyz[np.column_stack((a, b))]
+
+
+def fringe_config(spec):
+    """Only accept explicit, nonduplicated physical selections."""
+    if not isinstance(spec,dict) or set(spec)!={'levels','rays','parts'}:
+        raise ValueError('face.fringe needs levels, rays and parts. See PROFILES.md.')
+    for key in ('levels','rays'):
+        values=spec[key]
+        if (not isinstance(values,list) or not 3<=len(values)<=12
+            or not all(map(_number,values)) or len(set(values))!=len(values)):
+            raise ValueError('Provide 3 to 12 distinct finite coordinates in fringe.'+key)
+    if not isinstance(spec['parts'],dict) or not spec['parts']:
+        raise ValueError('Supply forelock mesh selections by id, without ink shells.')
+    seen=set()
+    for key,item in spec['parts'].items():
+        fields={'object','material','vertex_group','min_weight'}
+        if not _name(key) or not isinstance(item,dict) or set(item)-fields:
+            raise ValueError('Each fringe part needs a named mesh, optionally filtered by group or material.')
+        validate({'body':item})
+        token=json.dumps(item,sort_keys=True)
+        if token in seen:
+            raise ValueError('Duplicate fringe selection, combine its labels or isolate components.')
+        seen.add(token)
+
+
+def ray_depths(lines,x):
+    """X fixed, +Y extends away from the viewer. Count triangle-edge hits once."""
+    depths=[]
+    for a,b in lines:
+        if min(a[0],b[0])<=x<max(a[0],b[0]):
+            depths.append(float(a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])))
+    return sorted(depths)
+
+
+def depth_layers(skin,parts,closed,x):
+    hits=ray_depths(skin,x)
+    result=dict(x=float(x),skin=hits[0] if hits else None,layers=[],surfaces=[])
+    if not hits:
+        return result
+    face=hits[0]
+    for key,lines in parts.items():
+        ys=ray_depths(lines,x)
+        if not closed[key] or len(ys)%2:
+            result['surfaces'].extend(dict(id=key,y=y) for y in ys if y<face)
+            continue
+        for first,last in zip(ys[::2],ys[1::2]):
+            if first>=face or last<=first:
+                continue
+            result['layers'].append(dict(id=key,front=first,back=last))
+    bands=sorted((v['front'],min(v['back'],face)) for v in result['layers'])
+    sheets=[v['y'] for v in result['surfaces']]
+    if not bands and not sheets:
+        return result
+    first=min([a for a,b in bands]+sheets)
+    last=max([b for a,b in bands]+sheets)
+    result.update(span=face-first,clearance=face-last)
+    # Never fabricate the far wall of a strip, card or open material seam.
+    # Keep sheet/surface positions, but no thickness for that ray.
+    if sheets:
+        return result
+    occupied=0.
+    end=first
+    for a,b in bands:
+        occupied+=max(0.,b-max(a,end))
+        end=max(b,end)
+    result.update(occupied=occupied,between=max(0.,last-first-occupied),
+                  overlap=max(0.,sum(b-a for a,b in bands)-occupied),
+                  beyond=max(0.,max(v['back']-face for v in result['layers'])))
+    return result
+
+
+def fringe_sections(objects,graph,face,head):
+    spec=face['fringe']
+    xyz,faces,_,zscale,_=head
+    frame=face.get('frame',face['object'])
+    mat=np.array(objects[frame].evaluated_get(graph).matrix_world)
+    xscale=float(np.linalg.norm(mat[:3,0]))
+    parts={}
+    closed={}
+    for key,selection in spec['parts'].items():
+        if selection['object']==face['object'] and not ('vertex_group' in selection or 'material' in selection):
+            raise ValueError('Select hair separately from head skin.')
+        verts,polys,_,_,_=snapshot(objects,graph,dict(selection,frame=frame))
+        parts[key]=verts[polys]
+        closed[key]=not len(boundary_edges(verts,polys))
+    rows=[]
+    for level in sorted(spec['levels'],reverse=True):
+        z=level*zscale
+        skin=cut(xyz[faces],z)
+        strands={k:cut(tri,z) for k,tri in parts.items()}
+        rays=[depth_layers(skin,strands,closed,x*xscale) for x in sorted(spec['rays'])]
+        if not any('span' in r for r in rays):
+            raise ValueError(f'No ray sees selected fringe before face at level {level}. Check frame or station.')
+        rows.append(dict(z=z,level=level,skin=skin.tolist(),strands={k:v.tolist() for k,v in strands.items() if len(v)},rays=rays))
+    return dict(closed=closed,rows=rows)
 
 
 def rim_points(edges, z):
@@ -491,6 +588,8 @@ def main(args):
         result = measure(xyz, faces, eye_z, angles)
         if region == "face" and eye_pairs:
             result["eye_pairs"] = eye_pairs
+        if region == "face" and "fringe" in spec:
+            result["fringe"] = fringe_sections(objects, graph, spec, snapshots[region])
         centre, span = framing(xyz, angles)
         views = render(region, xyz, faces, smooth, angles, centre, span, out)
         modifiers = objects[spec["object"]].modifiers

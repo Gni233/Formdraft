@@ -4,7 +4,9 @@
 
 **建前、复测两次都必须把合格测绘图逐张展示在用户会话。** 用 `show-maps --phase survey` 和 `show-maps --phase compare` 取齐 `required_images`，可分批发。先发图，再据实 `record-show`，无需用户回复。只给路径、缩略拼图、HTML 或写“已测绘”都不算。
 
-**两遍独立观察后，每个专项先运行 `coverage 专项`。** 按[各尺度测绘](COVERAGE.md)逐件找支承、接合和微形。首造前解决[正脸中线与平行线](EYES.md)、[睑缘直弯](LIDS.md)、[颊颌肤缘](CHEEKS.md)、[二次分束](HAIR.md)和[描线的原生与交换件显示](LINEWORK.md)。看不到就注明，另做设计或核实。建后检查原生灰模、同位置三列图和实际展示尺寸。
+**两遍独立观察后，每个专项先运行 `coverage 专项`。** 按[各尺度测绘](COVERAGE.md)分别查区域、接合、微形和整角观感。建前对照[眼位与平行线](EYES.md)、[睑缘直弯](LIDS.md)、[外眦、口缘与牙弓](FACIAL.md)、[颊颌肤缘](CHEEKS.md)、[侧视前缘与额发截面](PROFILES.md)和[分束收梢](HAIR.md)。再看[描线](LINEWORK.md)与[分区颜色](DISPLAY.md)。看不到的范围注明未知，另做设计或核实。
+
+**先看无标线整角，后看读数。** 检查原生灰模和截面。导出后按[独立首看](FIRST_LOOK.md)做 `review-look`，从原图追丢失处，再从实物查多线和错形。随后同点复测，重开交换件，缩回用户观看尺寸。
 
 给 AI 和角色作者共用的三维角色建模工作流。从文字或获准使用的参考图出发，把造型判断落实到可修改的 Blender 工程，再用同一角色、不同视角检查结果。写实和风格化角色分别选结构。
 
@@ -15,13 +17,18 @@
 | 入口 | 用途 |
 |---|---|
 | [给执行 AI 的原创图册](examples/plates/README.md) | 全身、脸型、睫线、头发、服装、掌背和动态等 16 张图，区分实作与构造示意 |
+| [五张可重跑的局部练习](examples/plates/README.md#practice) | 比较外睫收笔、笑口与齿白、发冠复线、侧面前缘和额发层间空隙。`plan` 生成，`next 专项` 按需带出 |
 | [制作流程](PROCESS.md) | 接题、测绘、首造、复测、交付与演示 |
-| [专业条目](dev/parts) · [选型与退回条件](dev/study_decisions.tsv) | 按组成、形态、制作、接合和验收检索 11 组共 240 项 |
+| [专业条目](dev/parts) · [选型与退回条件](dev/study_decisions.tsv) | 按组成、形态、制作、接合和验收检索 11 组共 244 项 |
+| [独立首看](FIRST_LOOK.md) · [眼口](FACIAL.md) · [侧视与额发](PROFILES.md) | 辨认丢失的笔画、实物多线和投影相近的不同结构 |
+| [按需动作](MOTION.md) | 动捕选源、骨架重定向和步态换撑 |
 | [原生样例](examples/build.py) · [表情控制](examples/head/signals.py) | 原创银杏记录员，分开的身体、发、服装与面部构造代码 |
 | [离线工作台](workbench/Character-Workbench.html) | 克隆后在本地打开单文件 HTML，拖入自己的 GLB。支持测绘、版本比较、骨架、表情和已有动画 |
 | [实时预览](live/desk.gd) | 可选 Godot 4 预览，骨骼摆动和阻尼弹簧，支持按题停止 |
 
 ### 起步
+
+当前为协议 6。为新题使用空目录。旧工件保留原协议和仓库版本，复用时另开修订并重新采集新要求的证据。
 
 用 Python 3.11 或 3.12。阅读和查询只需标准库。制作请在隔离环境中安装 [数值和看图依赖](requirements.txt)，使用 Blender 4.5。预览可选 Godot 4。不要把未获准公开的文件提交到仓库。
 
@@ -33,7 +40,7 @@ python -X utf8 cw.py next --work work/one
 python -X utf8 cw.py start --work work/one --brief "为植物园设计一位成年记录员，短发，衣服可换"
 ```
 
-创建目录后按 [制作流程](PROCESS.md) 组织人手、独立读图、认领专项。`python -X utf8 cw.py examples hands` 可单独查掌背示例。`map` 在工件内生成带图层的离线测绘页，`map 专项 --compare` 用两点对齐参考、改前、改后。`status` 只诊断进度。只有 `deliver --json` 出件，用户可用 `verify-package --bundle <交付包>` 核对包内一致性。
+创建目录后按 [制作流程](PROCESS.md) 组织人手、独立读图、认领专项。`python -X utf8 cw.py examples hands` 可单独查掌背示例。`map` 在工件内生成带图层的离线测绘页，`inspect-model` 后复核人先做 `review-look`。`map 专项 --compare` 用两点配准、独立第三点校验，再逐站对照参考、改前和改后。`status` 只诊断进度。只有 `deliver --json` 出件，用户可用 `verify-package --bundle <交付包>` 核对包内一致性。
 
 只想研究原生构造，可在干净进程生成独立样例。输出目录必须尚不存在。
 
@@ -45,4 +52,4 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P examples
 
 ### For agents and artists
 
-Read [AGENTS.md](AGENTS.md), [SKILL.md](SKILL.md) and [PROCESS.md](PROCESS.md). After two independent observations, open the [original annotated examples](examples/plates/README.md) returned by `next`. Post all measured plates in the user conversation before building and again after comparison. Only a fresh `deliver --json` exiting 0 with `can_deliver=true` authorizes sending both the visible seal and its matching archive. Use UTF-8. Keep original inputs private. Build a new character from the brief, document evidence and uncertainties, deliver editable sources, and announce the optional preview before launch. Respect a stop request immediately. This is an early, unvalidated integration. See [license](LICENSE) and [third-party notices](NOTICE.md).
+Read [AGENTS.md](AGENTS.md), [SKILL.md](SKILL.md) and [PROCESS.md](PROCESS.md). After two independent observations, open the [original annotated examples](examples/plates/README.md) returned by `next`. Post all measured plates in the user conversation before building and again after comparison. Review the unmarked [first look](FIRST_LOOK.md) with `review-look` before scoring. Only a fresh `deliver --json` exiting 0 with `can_deliver=true` authorizes sending both the visible seal and its matching archive. Use UTF-8. Keep original inputs private. Build a new character from the brief, document evidence and uncertainties, deliver editable sources, and announce the optional preview before launch. Respect a stop request immediately. This is an early, unvalidated integration. See [license](LICENSE) and [third-party notices](NOTICE.md).

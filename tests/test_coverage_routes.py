@@ -11,7 +11,8 @@ def packet():
     p['coverage'].update(use='100 px 仍在掌缘看见指间负形',related={'body.palm':['body.thumb']},
         limits=[dict(ids=['body.forearm','body.web','body.fingers','body.nail'],state='hidden',why='画面只给手套一角')])
     for i,k in enumerate(c.SCALES):
-        p['coverage'][k]=dict(focus='body.palm',station=i+1,look=k+' 在掌缘的位置')
+        p['coverage'][k]=dict(focus='body.palm',station=i+1,look=k+' 在掌缘的位置',
+                             near=dict(focus='body.palm',station=(i+1)%3+1))
     return p
 
 

@@ -6,7 +6,8 @@ import re
 import shutil
 import struct
 from . import atlas, comparison, plates, stages, release, session_plates as session, findings as exceptions
-from . import paired_eyes, cheek_trace, lid_profile, linework, locks, coverage
+from . import paired_eyes, cheek_trace, lid_profile, linework, locks, coverage, origins, display_match
+from . import first_look, omissions
 from pathlib import Path
 
 try:
@@ -14,14 +15,15 @@ try:
 except ImportError:
     Image=None
 import cw as c
-from .assignments import TASKS, propose, cards, routes, is_arc
+from .assignments import tasks, cards, routes, is_arc
 from .observations import (Scene, profile, evidence_points, hand_example,
                            width_example, compare_widths)
 
 GUIDED = ['team','add-source','claim','submit-survey','inspect-model','review-part',
           'finish','next','status','flag','resolve','map','measure','review-survey','inspect-form',
-          'review-form','show-maps','record-show','deliver','verify-seal','verify-package','sample-line','coverage']
-PROTOCOL = 5
+          'review-form','show-maps','record-show','deliver','verify-seal','verify-package','sample-line',
+          'sample-curve','sample-display','sample-space','coverage','review-look']
+PROTOCOL = 6
 RULE = '建前与复测的合格图版必须全部直接展示在用户会话。无章一律在制。只有 deliver 当次退出 0 且 can_deliver=true，才可把 attachments 中的完成章原图和同编号包一起发给用户。'
 
 
@@ -149,23 +151,33 @@ def readings(w):
 def open_plan(w,a):
     crew(w)
     b,notes=readings(w)
-    all_parts={**TASKS,**propose(b['brief']+'\n'+'\n'.join(notes))}
+    all_parts=tasks(b['brief']+'\n'+'\n'.join(notes),brief=b['brief'])
     for arg in a.extra:
         k,_,question=arg.partition('=')
         c.require(key(k) not in all_parts and c.filled(question),'额外项目用 --extra id=构造问题')
         all_parts[k]=[('custom.'+k,question)]
+    # Give makers instructive counterexamples even in a brand new checkout.
+    # Practice outputs are isolated from evidence and cannot be submitted.
+    practice=local(w,'practice')
+    if Image is not None and not practice.exists():
+        from examples import measurements
+        measurements.build(practice)
     c.plan(w,tuple(all_parts))
     for k,items in all_parts.items():
         focus={code:dict(question=q,source='',path=[],feature='',control='') for code,q in routes(items)}
         for code,item in focus.items():
             if is_arc(code):
                 item['arc']=comparison.arc_template()
+                if code==comparison.side_profile.CODE:
+                    item['profile']=comparison.side_profile.template()
             else:
                 item['landmarks']=[]
             if code=='eye.axis':
                 item['alignment']=paired_eyes.policy()
                 item['grid']=paired_eyes.grid_template()
                 item['landmarks']=['左瞳','右瞳','左内眦','右内眦','左外眦','右外眦']
+            if code in (*comparison.facial_marks.EYES,comparison.facial_marks.TEETH):
+                item['detail']=comparison.facial_marks.template()
             if comparison.is_lid(code):
                 item['lid']=lid_profile.template()
             if code.startswith('head.cheek.'):
@@ -179,7 +191,12 @@ def open_plan(w,a):
         if k=='hair':
             three=session.three_view(b['brief'])
             packet['locks']=locks.template(three)
+            focus[comparison.hair_flow.CODE]['bands']=comparison.hair_flow.template()
+            focus['hair.fringe']['fringe']=comparison.fringe.template()
             if three:
+                focus['hair.fringe.side']=dict(question='纯侧微测。额发的近眼梢和鬓发各挡多少？沿眉上和近眼高度重测露出宽度。',
+                                               source='',path=[],feature='',control='',landmarks=[],
+                                               fringe=comparison.fringe.template())
                 focus['hair.back']=dict(question='后脑至各层回钩、发尾高差和束间留白怎样衔接？',
                                         source='',path=[],feature='',control='',landmarks=[],kind='curve')
         if k=='whole':
@@ -196,10 +213,10 @@ def open_plan(w,a):
 def scope(w):
     plan=load(w,'plan.json')
     c.require(plan.get('protocol')==PROTOCOL,
-              '保留旧原件，在新目录重新 plan。按 PROCESS.md 迁移肤缘、眼位、分束和描线。旧签章只对应原版本。')
+              '保留旧原件，在新目录重新 plan。按 PROCESS.md 核对来源并补上每个观察尺度的同图邻点 near。旧签章只对应原版本。')
     b,notes=readings(w)
     c.require(plan['second']==c.digest(w/'observations/second.md'),'复读已改，重新分解任务')
-    required=set(TASKS)|set(propose(b['brief']+'\n'+'\n'.join(notes)))|set(plan['required'])
+    required=set(tasks(b['brief']+'\n'+'\n'.join(notes),brief=b['brief']))|set(plan['required'])
     c.require(required<=plan['scope'].keys(),'缺专项 '+str(sorted(required-plan['scope'].keys())))
     result={}
     for k,v in plan['scope'].items():
@@ -243,6 +260,9 @@ def line_check(w,code,detail,sources_,files):
     if 'absent' in detail:
         textfields(detail,'absent source','不适用项 '+code)
         c.require(detail['source'] in sources_,code+' 请用具体参考或设计图说明为何不适用')
+        c.require(coverage.filled(detail['absent']),code+' 指明附近可见结构和本项无法测量的具体原因')
+        if detail['source'] not in files:
+            files[detail['source']]=pic(w,detail['source'])
         return
     textfields(detail,'source feature control',code)
     name=detail['source']
@@ -252,7 +272,7 @@ def line_check(w,code,detail,sources_,files):
     comparison.trace(code,detail,files[name])
 
 
-def survey(w,k,plan_item):
+def survey(w,k,plan_item,*,preview=False):
     user=owner(w,k)
     c.validate_item(w,k,plan_item,sources(w)[0])
     p=packet(w,k)
@@ -263,7 +283,8 @@ def survey(w,k,plan_item):
     guide=plan_item['guide']
     guide_sha=None if guide=='auto' else c.digest(evidence(w,guide))
     c.require(c.digest(evidence(w,detail))!=guide_sha,k+' 需要独立的近看证据')
-    expected=TASKS.get(k,[('custom.'+k,'')])
+    b,notes=readings(w)
+    expected=tasks(b['brief']+'\n'+'\n'.join(notes),brief=b['brief']).get(k,[('custom.'+k,'')])
     focus=p['focus']
     for code,q in routes(expected):
         c.require(code in focus,code+' '+q)
@@ -311,9 +332,22 @@ def survey(w,k,plan_item):
                   and c.filled(method.get('witness_name')) and len(set(marks+[method['witness_name']]))==3,
                   code+' 写明两个稳定锚点 axis_names 与独立校验点 witness_name 的身份')
     session.precision(k,p)
-    coverage.survey(k,p)
+    coverage.survey(k,p,files)
+    if k=='face':
+        comparison.facial_marks.mouth_pair({code:(focus[code],one['method']['uncertainty_px'])
+                                             for code,one,_ in comparison.profiles(p)})
     if k=='hair':
-        locks.survey(p,lambda name:files[name],session.three_view(load(w,'brief.json')['brief']))
+        three=session.three_view(load(w,'brief.json')['brief'])
+        locks.survey(p,lambda name:files[name],three)
+        comparison.fringe.inventory(p,three)
+        crown=comparison.hair_flow.CODE
+        if not preview and crown in focus and 'absent' not in focus[crown]:
+            from . import crown_scan, transects
+            entry=focus[crown]
+            u=entry.get('registration',{}).get('uncertainty_px',p['method']['uncertainty_px'])
+            bands=comparison.hair_flow.read(entry,entry['path'],u)
+            with transects.samples(w) as read:
+                crown_scan.reviewed(entry,crown_scan.sweep(read(entry['source']),bands,bands,u))
     paths=[signature([item['source'],item['path']]) for item in actual]
     c.require(len(set(paths))==len(paths),k+' 多个子项使用相同路径，需分别测量')
     if k=='whole':
@@ -374,6 +408,36 @@ def stroke_report(w,p,r=None):
     return linework.compare(spec,r['linework'],read)
 
 
+def display_report(w,r):
+    """Reopen and measure the actual submitted image pairs, even on non-ink work."""
+    entry=r.get('display')
+    textfields(entry,'setup assessment export glb_sha256','整角 display，见 DISPLAY.md')
+    c.require(entry['glb_sha256']==c.digest(evidence(w,'staging/character.glb')),
+              'display.glb_sha256 与当前 GLB 不同，重开实测')
+    if packet(w,'whole')['linework']['style']=='ink':
+        c.require(entry['export']==r['linework']['export'],'描线与材质对照须来自同一重开图')
+    required=set(display_match.template(scope(w))['sites'])
+    original={c.valid_image(evidence(w,f)) for f in (*sources(w)[0],r['before'])}
+    views=[]
+    messages=[]
+    seen=set()
+    for a,b,sites in display_match.pairs(r):
+        c.require(isinstance(sites,dict) and not set(sites)&seen,'同名材质站不能在多组里重复申报，追加特写另取名')
+        seen.update(sites)
+        for path in (a,b):
+            with Image.open(evidence(w,path)) as im:
+                c.require(im.format=='PNG','显示配对请取实际输出的 PNG')
+        fingerprint=c.valid_image(evidence(w,a))
+        c.require(fingerprint not in original and c.valid_image(evidence(w,b)) not in original|{fingerprint},
+                  '显示配对必须来自不同的原生、重开实拍，不能复用输入、改前或同一图')
+        with display_image(w,a) as native,display_image(w,b) as reopened:
+            row=display_match.compare(native,reopened,sites)
+        views.append(dict(row,native=a,export=b))
+        messages.extend(b+' '+s for s in row['blockers'])
+    c.require(required<=seen,'display.sites 缺位置 '+', '.join(sorted(required-seen))+'，遮挡时用 other_views')
+    return dict(views=views,blockers=messages)
+
+
 def consistent_edges(w,topics):
     if 'face' not in topics:
         return
@@ -390,14 +454,20 @@ def submit(w,a):
     c.require(not (w/'review.json').exists(),'已首造冻结，变更需另存工作目录')
     c.require(a.by==owner(w,k),'由认领人提交')
     stamp=survey(w,k,scope(w)[k])
-    board=plates.save_map(w,k,packet(w,k))
-    save(w,'surveys/'+k+'.json',dict(owner=a.by,digest=stamp,board=board),replace=True)
-    return dict(survey=board['file'],review='负责人打开本题图，查取样疏密和遮挡，再决定构造。')
+    stages.not_returned(w,k,stamp)
+    p=packet(w,k)
+    board=plates.save_map(w,k,p)
+    s=dict(owner=a.by,digest=stamp,board=board,omissions=omissions.prepare(w,k,p,stamp))
+    save(w,'surveys/'+k+'.json',s,replace=True)
+    return dict(survey=board['file'],review='复核人打开本题图，查取样疏密和遮挡，再决定构造。',
+                omissions=omissions.describe(w,k,s))
 
 
 def accepted_survey(w,k,item):
     s=load(w,'surveys/'+k+'.json')
     c.require(s['owner']==owner(w,k) and s['digest']==survey(w,k,item),k+' 资料变化，需重新提交测绘')
+    stages.not_returned(w,k,s['digest'])
+    omissions.verify(w,k,s)
     plates.verify(w,s['board'])
     return signature(s)
 
@@ -419,6 +489,7 @@ def extended_review(w,k):
                     if 'absent' not in v},'challenge_result':'','rollback_result':'','remeasure':comparison.remeasure(p)}
     if k=='whole':
         out.update(after_widths=width_example(),width_render='',width_explanation='')
+        out['display']=display_match.template(scope(w))
         out['linework']=linework.remeasure(p['linework'])
         if p['linework']['style']=='ink':
             out['linework']['glb_sha256']=''
@@ -450,15 +521,21 @@ def inspect(w):
     forms=stages.approved_forms(w)
     ids,sc=model(w)
     save(w,'evidence/model.json',dict(digests=ids,primitives=sc.summary,forms=forms),replace=True)
-    return dict(digests=ids,primitives=len(sc.summary),details='evidence/model.json')
+    return dict(digests=ids,primitives=len(sc.summary),details='evidence/model.json',
+                first_look=first_look.start(w,ids),
+                check_vertex_emission=display_match.risks(sc.j),
+                instruction='核对已列材质是否有意使用固定自发光。按 DISPLAY.md 同机位重开 GLB，逐区比较。')
 
 
-def insured_model(w):
+def insured_model(w,*,require_look=True):
     forms=stages.approved_forms(w)
     ids,sc=model(w)
     c.require(load(w,'evidence/model.json')==dict(digests=ids,primitives=sc.summary,forms=forms),
               '模型或读数已改变，请重新 inspect-model 并复核受影响部件')
-    return dict(**ids,forms=forms),sc
+    context=dict(**ids,forms=forms)
+    if require_look:
+        context['first_look']=first_look.accepted(w,ids)
+    return context,sc
 
 
 def tracks(w,p,r,image):
@@ -477,6 +554,10 @@ def tracks(w,p,r,image):
                 seen.add(mark)
         result[code]=comparison.compare(one,rec,sizes)
         result[code]['images']={n:rec[n] for n in comparison.PHASES}
+        if code==comparison.hair_flow.CODE:
+            from . import crown_scan, transects
+            with transects.samples(w) as read:
+                crown_scan.record(result[code],p['focus'][code],rec['remeasure'],read)
     if 'locks' in p:
         locks.compare(p,r,result,image)
     return result
@@ -538,6 +619,12 @@ def decision(w,k,r,context):
         c.require(not report['blockers'],'描线复测未通过。'+' / '.join(report['blockers']))
         if report['style']=='ink':
             image(r['linework']['export'])
+        appearance=display_report(w,r)
+        findings['display']=appearance
+        for view in appearance['views']:
+            image(view['native'])
+            image(view['export'])
+        c.require(not appearance['blockers'],'重开后的显示发生明显变化。'+' / '.join(appearance['blockers']))
         for name in ('after','other_view'):
             with Image.open(evidence(w,r[name])) as output:
                 c.require(output.format=='PNG','整角成片和反证图请用实际 PNG')
@@ -668,10 +755,19 @@ def status(w,select=''):
             extra['reported']=issue_list(w)
         if 'part' in extra:
             extra['comparison_lesson']='COMPARE.md'
-            extra['coverage_lesson']='逐区域、单件、接合和使用尺寸读图，按 COVERAGE.md 运行 coverage '+extra['part']+'。'
-            lesson={'face':'CHEEKS.md','eyes':'EYES.md + LIDS.md','hair':'HAIR.md','whole':'LINEWORK.md'}
+            extra['coverage_lesson']='按 COVERAGE.md 运行 coverage '+extra['part']+'。区域、接合、微形各选主站和同图邻点 near。再缩回使用尺寸。'
+            lesson={'face':'CHEEKS.md + FACIAL.md','eyes':'EYES.md + LIDS.md + FACIAL.md',
+                    'hair':'HAIR.md + PROFILES.md','body':'PROFILES.md','motion':'MOTION.md',
+                    'whole':'LINEWORK.md + DISPLAY.md + FIRST_LOOK.md'}
             if extra['part'] in lesson:
                 extra['construction_lesson']=lesson[extra['part']]
+            if extra['part'] in atlas.PRACTICE:
+                names=atlas.PRACTICE[extra['part']]
+                extra['practice']=[str(local(w,'practice/'+n)) for n in names if local(w,'practice/'+n).is_file()]
+                if not extra['practice']:
+                    extra['practice_note']='安装项目依赖后运行 python -m examples.measurements work/lessons，按题打开 '+', '.join(names)
+                else:
+                    extra['practice_note']='先找中列与左列的区别，再看标线和右列。截面例比较总距相同的不同内部排布。'
             extra['open_images']=atlas.for_part(extra['part'])
             extra['instruction_for_images']='按仓库根目录打开首图与相关辅图。说明本题哪个子项采用了哪种测法，不能把示例当本题证据。'
         return dict(state='open',can_finish=False,can_deliver=False,action=action,instruction=why,**extra)
@@ -720,13 +816,15 @@ def status(w,select=''):
         known=cards()
         guide=[]
         for code,z in focus.items():
-            card=known.get('.'.join(code.split('.')[:2]) if is_arc(code) else code,{})
+            card=known.get(coverage.card_key(code),{})
             guide.append(dict(id=code,question=z.get('question'),method=card.get('制作','具体说明外部专业依据和造型操作。'),
                               check=card.get('验收'),protect=card.get('接合')))
+        submitted=load(w,'surveys/'+k+'.json') if action=='review-survey' else None
         return step(action,why,part=k,workfile='observations/'+k+'.json',
             owner=owner(w,k) if (w/('claims/'+k+'.json')).exists() else None,
             pending=[q[0] for q in prereq],steps=guide,
-            board=load(w,'surveys/'+k+'.json')['board']['file'] if action=='review-survey' else None)
+            board=submitted['board']['file'] if submitted else None,
+            omissions=omissions.describe(w,k,submitted) if submitted else None)
     if not (w/'review.json').exists():
         needed=session.pending(w,'survey',signature(baseline(w)))
         if needed:
@@ -741,9 +839,16 @@ def status(w,select=''):
     if not (w/'staging/character.glb').is_file():
         return step('export','导出本版同角色内嵌资源的 staging/character.glb。',owner=t['lead'])
     try:
-        ctx=insured_model(w)
+        ctx=insured_model(w,require_look=False)
     except ERRORS as e:
         return step('inspect-model','检查本版交付件的实际网格、蒙皮和形态数据。'+str(e))
+    ids={k:ctx[0][k] for k in ('blend','glb')}
+    try:
+        ctx[0]['first_look']=first_look.accepted(w,ids)
+    except ERRORS as e:
+        todo=first_look.start(w,ids)
+        why=todo.pop('instruction')
+        return step('review-look',why+' '+str(e),**todo)
     rec=load(w,'review.json')
     pending=[]
     accepted={}
@@ -812,7 +917,10 @@ def arguments(p):
     p.add_argument('--phase',choices=session.PHASES)
     p.add_argument('--packet')
     p.add_argument('--at',nargs=2,type=float,action='append')
+    p.add_argument('--box',nargs=4,type=int)
     p.add_argument('--span',type=float,default=12)
+    p.add_argument('--reopened')
+    p.add_argument('--fringe')
     p.add_argument('--angle',type=float)
     p.add_argument('--tone',choices=('dark','light','none'),default='dark')
     p.add_argument('--shown',type=int)
@@ -839,13 +947,49 @@ def run(w,a):
         result=session.acknowledge(w,a)
     elif op=='measure':
         result=measure(w,key(a.query))
+    elif op=='coverage' and not a.query:
+        topics=scope(w)
+        sources(w)
+        roles=origins.registry(w)
+        reports={}
+        for subject in topics:
+            try:
+                reports[subject]=coverage.progress(subject,packet(w,subject),roles)
+            except ERRORS as exc:
+                reports[subject]=dict(error=str(exc))
+        result=dict(parts=reports,instruction='这是建前填图进度。tracks 只计有坐标和已登记来源的记录。关联、遮挡和空模板单列。用 coverage 专项 补漏，next 查实际审核与交付状态。')
     elif op=='coverage':
         k=key(a.query)
         c.require(k in scope(w),'选择本题的专项')
         p=packet(w,k)
         result=coverage.classify(k,p)
+        result['progress']=coverage.progress(k,p,origins.registry(w))
         result['views']=p['coverage']
-        result['instruction']='读未分配项的组成和接合，独立构件加 focus，同一构造才用 related。缺席、遮挡与自定方案在 limits 分开写。见 COVERAGE.md。'
+        result['instruction']='先查 progress.empty 和未分配条目。独立构件加 focus，同一构造才用 related。缺席、遮挡与自定方案在 limits 分开写。区域、接合、微形各选主站和同图邻点 near，见 COVERAGE.md。'
+    elif op=='sample-display':
+        c.require(a.query and a.reopened and a.at,'给出试渲原生图、--reopened 重开图和至少一个 --at x y')
+        c.require(all(math.isfinite(t) and t.is_integer() for xy in a.at for t in xy),'显示取点使用 PNG 整数坐标')
+        sites={str(i):dict(at=list(map(int,pt)),feature='试取样') for i,pt in enumerate(a.at,1)}
+        with display_image(w,a.query) as native,display_image(w,a.reopened) as reopened:
+            result=display_match.compare(native,reopened,sites)
+        result['instruction']='试样不参与签章。检查显著偏移是否由镜头、色彩管理或材质丢失造成。正式交件按 DISPLAY.md 另核实际文件。'
+    elif op=='sample-space':
+        from . import turn_scan, transects
+        with transects.samples(w) as read:
+            result=turn_scan.inspect(read(a.query),a.box)
+        result['instruction']='原图像素坐标，最多列出 12 个明暗线候选。对照无描边和换角实物，先区分线、阴影、结构或刻意笔触。'
+    elif op=='sample-curve':
+        from . import transects
+        k=key(a.query)
+        c.require(k in scope(w),'选择本题的专项')
+        item=packet(w,k)['focus'].get(a.focus)
+        c.require(item and 'absent' not in item,'用 --focus 指定本题可见测线')
+        name=item.get('source')
+        c.require(name in sources(w)[0],'请先登记测线来源')
+        with transects.samples(w) as read:
+            rows=transects.scan(read(name),a.focus,item,a.span)
+        result=dict(source=name,role=origins.registry(w)[name],focus=a.focus,rows=rows,
+                    instruction='每项为原图 x、y、RGBA。normal 沿线法向，horizontal 水平向右，越界为 null。中心与邻色突变时回看原件，不自动移动点。')
     elif op=='sample-line':
         c.require(a.at,'--at x y 给一个待测线心，可重复。另可指定 --span、--angle、--tone。')
         im=display_image(w,a.query)
@@ -858,6 +1002,10 @@ def run(w,a):
         result=finish(w,a)
     elif op=='inspect-form':
         result=stages.inspect_form(w,a)
+    elif op=='review-look':
+        c.freeze(w,existing=True)
+        state=insured_model(w,require_look=False)[0]
+        result=first_look.run(w,a,{k:state[k] for k in ('blend','glb')})
     elif op=='inspect-model':
         result=inspect(w)
     elif op=='prepare':
@@ -907,6 +1055,9 @@ def compare_digest(w,k,r):
     files={rec[n] for _,_,rec in comparison.profiles(p,r) for n in comparison.PHASES}
     if k=='whole':
         extra.append(r['linework'])
+        extra.append(r['display'])
+        for native,reopened,_ in display_match.pairs(r):
+            files.update((native,reopened))
         if p['linework']['style']=='ink':
             files.update((r['linework']['export'],r['after']))
     if k=='hair':
@@ -920,7 +1071,7 @@ def map_part(w,k,compare=False):
     c.require(k in topics,'请选择计划中的专项')
     p=packet(w,k)
     if not compare:
-        survey(w,k,topics[k])
+        survey(w,k,topics[k],preview=True)
         board=plates.save_map(w,k,p)
         code=p['method']['focus']
         report={key:comparison.calibrate(one,pic(w,p['focus'][key]['source']))
@@ -929,6 +1080,15 @@ def map_part(w,k,compare=False):
             report['linework']=stroke_report(w,p)
         if k=='hair':
             report['locks']=locks.survey(p,lambda name:pic(w,name),session.three_view(load(w,'brief.json')['brief']))
+            if comparison.hair_flow.CODE in report:
+                from . import crown_scan, transects
+                crown=comparison.hair_flow.CODE
+                rows=report[crown]['flow']
+                with transects.samples(w) as read:
+                    report[crown]['dark_bands']=crown_scan.sweep(
+                        read(p['focus'][crown]['source']),rows,rows,
+                        p['focus'][crown].get('registration',{}).get('uncertainty_px',p['method'].get('uncertainty_px')))
+                    report[crown]['unassigned']=crown_scan.questions(report[crown]['dark_bands'])
         return dict(file=board['file'],focus=code,detail=p['detail'],sampling=report,
                     instruction='打开图板对照原图。逐层查漏，删去一个点使弧形明显改变的地方要保留并细看。')
     c.freeze(w,existing=True)
@@ -939,9 +1099,9 @@ def map_part(w,k,compare=False):
     key_digest=compare_digest(w,k,rec)
     sheet=exceptions.open_sheet(w,k,key_digest,exceptions.deviations(profiles))
     save(w,'comparison/'+k+'.json',dict(digest=key_digest,board=board),replace=True)
-    details={'linework':stroke_report(w,p,rec)} if k=='whole' else {}
+    details={'linework':stroke_report(w,p,rec),'display':display_report(w,rec)} if k=='whole' else {}
     return dict(file=board['file'],profiles=profiles,findings=sheet,**details,
-                instruction='先看改前、改后与参考，再核另一视角。逐项查 findings 中 D 退步、G 残留、T 颊颌短折、L 睑缘走向与 F 分束，另查描线缺失。先改真实缺陷，另记反证视角与保护项取舍。')
+                instruction='先看改前、改后与参考，再核另一视角。逐项查 findings 中 D 退步、G 残留、T 颊颌短折、L 睑缘、M 眼口笔画、F 分束、P 侧视前缘、B 额发与 C 发冠分缝，另查描线缺失。先改真实缺陷，另记反证视角与保护项取舍。')
 
 
 def issue_list(w,k=None):

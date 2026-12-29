@@ -36,6 +36,12 @@ def probe(w,a,out):
 
 def accept_surveys(w):
     for k in seed.PARTS:
+        check=cw.read(w/'surveys'/(k+'.json')).get('omissions')
+        if check:
+            data=cw.read(w/check['workfile'])
+            for code,item in data.items():
+                item.update(state='not_drawn',observed=code+' 此处是合成标尺，仅有测试刻度')
+            cw.dump(w/check['workfile'],data)
         seed.run(w,'review-survey',k,'--by',seed.REVIEWER,'--verdict','adopt',
                  '--finding',k+' 标线按三站偏移观察，实测波峰与透视无关。')
 
@@ -101,6 +107,162 @@ class Process(unittest.TestCase):
         send_fixture(self.w,'compare')
         self.cli('check')
         return self.cli('finish','--by',seed.LEAD,'--finding','只验证测试数据流，无人物。')
+
+    def looking(self):
+        self.prepared()
+        make_forms(self.w)
+        for k in ('face','body'):
+            form(self.w,k)
+        offer=self.cli('inspect-model')['first_look']
+        self.assertEqual(set(offer['prompts']),set(seed.PARTS))
+        seed.review_data(self.w,first=False)
+        self.assertEqual(self.cli('next')['action'],'review-look')
+        return seed.look(self.w,submit=False)
+
+    def test_look_before_scores(self):
+        p=self.looking()
+        reviewer=('review-look','--by',seed.REVIEWER)
+        adopt=(*reviewer,'--verdict','adopt','--finding','看过合成标尺')
+        self.locked('map','face','--compare')
+        self.locked('measure','whole')
+        self.locked('review-look','--by',seed.MAKER)
+        self.locked(*adopt)
+        pages=self.cli(*reviewer)['open_images']
+        self.assertTrue(pages and all(Path(f).is_file() for f in pages))
+        doc=cw.read(p)
+        old=doc['items']['body']['added']
+        doc['items']['body']['added']=doc['items']['face']['added']
+        cw.dump(p,doc)
+        self.locked(*adopt)
+        doc['items']['body']['added']=old
+        cw.dump(p,doc)
+        self.cli(*adopt)
+        self.assertEqual(self.cli('next')['action'],'review-part')
+        doc['items']['face']['shape']='改变复核记录'
+        cw.dump(p,doc)
+        self.assertEqual(self.cli('next')['action'],'review-look')
+        self.cli(*adopt)
+        Path(pages[0]).write_bytes(b'changed after review')
+        self.locked('map','face','--compare')
+        self.locked('check')
+
+    def test_reader_needs_content_in_the_actual_crop(self):
+        p=self.looking()
+        doc=cw.read(p)
+        reader=('review-look','--by',seed.REVIEWER)
+        face=doc['items']['face']
+        old=face['counter']
+        for box in ([0,0,1,1],[30,192,60,204]):
+            face['counter']=dict(file=old['file'],box=box)
+            cw.dump(p,doc)
+            self.locked(*reader)
+        # The two files differ outside the submitted crop.
+        alt='evidence/alternate.png'
+        with Image.open(self.w/face['current']['file']) as im:
+            im=im.convert('RGBA')
+        ImageDraw.Draw(im).rectangle((2,190,180,202),fill='#aa3366')
+        im.save(self.w/alt)
+        face['counter']=dict(file=alt,box=face['current']['box'])
+        cw.dump(p,doc)
+        self.locked(*reader)
+        # Hidden colour behind zero alpha is not visible evidence.
+        im.paste((42,35,20,0),(5,10,80,96))
+        im.putpixel((35,25),(250,240,250,0))
+        im.save(self.w/alt)
+        face['counter']['box']=[5,10,80,96]
+        cw.dump(p,doc)
+        self.locked(*reader)
+        face['counter']=old
+        cw.dump(p,doc)
+        page=Path(self.cli(*reader)['open_images'][0])
+        manifest=page.with_name('images.json')
+        manifest.unlink()
+        self.assertEqual(self.cli(*reader)['open_images'][0],str(page))
+        manifest.unlink()
+        Image.new('RGB',(12,12)).save(page)
+        self.locked(*reader)
+
+    def test_look_reject_cannot_be_cleared_by_recropping(self):
+        p=self.looking()
+        reader=('review-look','--by',seed.REVIEWER)
+        doc=cw.read(p)
+        face=doc['items']['face']
+        face.update(state='extra',decision='revise')
+        cw.dump(p,doc)
+        self.cli(*reader)
+        result=self.cli(*reader,'--verdict','reject','--finding','端点重影需检查')
+        issue=result['issues'][0]
+        self.assertEqual(cw.read(self.w/'flags'/(issue+'.json'))['focus'],face['focus'])
+        self.assertEqual(self.cli('next')['action'],'review-form')
+        form(self.w,'face')
+        self.assertEqual(self.cli('next')['action'],'inspect-model')
+        self.cli('inspect-model')
+        face.update(state='match',decision='retain')
+        face['current']['box'][2]-=1
+        cw.dump(p,doc)
+        self.cli(*reader)
+        self.locked(*reader,'--verdict','adopt','--finding','只改裁框')
+        self.assertEqual(self.cli('next')['action'],'review-look')
+        seed._board(5).save(self.w/'evidence'/'another.png')
+        face['current']['file']='evidence/another.png'
+        cw.dump(p,doc)
+        self.cli(*reader)
+        self.cli(*reader,'--verdict','adopt','--finding','补拍后端点清楚')
+        pending,_=guided.flags(self.w,{})
+        self.assertEqual([p['id'] for p in pending],[issue])
+
+    def test_turn_strip_order_and_non_reusable_frames(self):
+        p=self.looking()
+        doc=cw.read(p)
+        reader=('review-look','--by',seed.REVIEWER)
+        doc['turns']={}
+        for n,(name,angle) in enumerate(zip(('front','oblique','turn','profile'),(2,-30,-60,-89))):
+            f='evidence/turn'+str(n)+'.png'
+            seed._board(6+n).save(self.w/f)
+            doc['turns'][name]=dict(file=f,box=[0,0,100,110],yaw=angle,read=name+' 标线可见',
+                                    space=[10,25,44,87])
+        cw.dump(p,doc)
+        review=self.cli(*reader)
+        self.assertEqual(len(review['open_images']),2)
+        self.assertTrue(review['nose_mouth']['oblique']['count'])
+        self.locked(*reader,'--verdict','adopt','--finding','跳过多线')
+        for key,row in doc['turns'].items():
+            row.update(origin='intent',reason=key+' 合成笔迹归属标尺')
+        cw.dump(p,doc)
+        self.cli(*reader,'--verdict','adopt','--finding','见已知标尺')
+        doc['turns']['turn']['origin']='stray'
+        cw.dump(p,doc)
+        self.locked(*reader,'--verdict','adopt','--finding','强行保留多线')
+        doc['turns']['turn']['yaw']=60
+        cw.dump(p,doc)
+        self.locked(*reader)
+        doc['turns']['turn'].update(yaw=-60,file='evidence/turn1.png')
+        cw.dump(p,doc)
+        self.locked(*reader)
+        doc['turns']['turn']['file']='evidence/turn2.png'
+        doc['items']['face'].update(state='extra',decision='revise')
+        cw.dump(p,doc)
+        reply=self.cli(*reader,'--verdict','reject','--finding','斜面留白出现游离短线')
+        issue=cw.read(self.w/'flags'/(reply['issues'][0]+'.json'))
+        self.assertEqual(issue['focus'],'face.corner')
+        self.assertIn('turn 标线可见',issue['question'])
+        self.assertEqual(guided.first_look.turn_target({'face.ink':{},'face.corner':{}},'head.cheek.left'),'face.ink')
+
+    def test_previews_read_sources_without_opening_delivery(self):
+        report=self.cli('coverage')
+        self.assertEqual(set(report['parts']),set(seed.PARTS))
+        self.assertTrue(report['parts']['face']['tracks'])
+        self.assertFalse(report['parts']['face']['unfinished_scales'])
+        self.assertFalse(self.cli('coverage','face')['progress']['empty'])
+        cuts=self.cli('sample-curve','face','--focus','head.cheek.left')
+        self.assertEqual(cuts['role'],'input')
+        self.assertTrue(cuts['rows'][0]['center'][2].startswith('#'))
+        self.assertFalse(cuts['can_deliver'])
+        display=self.cli('sample-display',seed.REF,'--reopened',seed.REF,'--at','17','19')
+        self.assertEqual(display['sites']['1']['shift'],[0,0,0])
+        self.assertFalse(display['can_finish'])
+        self.assertFalse(display['can_deliver'])
+        self.assertFalse((self.w/'review.json').exists())
 
     def test_opposite_views_are_listed_reviewed_and_shown(self):
         self.prepared()
@@ -198,9 +360,12 @@ class Process(unittest.TestCase):
         w=self.w
         packet=guided.packet(w,'face')
         entries=list(guided.comparison.profiles(packet))
-        self.assertEqual({row[0] for row in entries},set(packet['focus']))
+        absent={key for key,item in packet['focus'].items() if 'absent' in item}
+        self.assertEqual(absent,{'face.teeth','face.lowerlip','face.ink'})
+        self.assertEqual({row[0] for row in entries},set(packet['focus'])-absent)
         proof=guided.comparison.remeasure(packet)
         self.assertIn('head.ear',proof['features'])
+        self.assertTrue(absent.isdisjoint(proof['features']))
         source=entries[0][1]
         spec=source['method']
         detail=source['focus'][spec['focus']]
@@ -257,6 +422,36 @@ class Process(unittest.TestCase):
         Path(data['required_images'][0]).write_bytes(b'replaced')
         self.locked('prepare')
 
+    def test_revisit_claimed_absences(self):
+        step=self.cli('next','face')
+        self.assertEqual(step['action'],'review-survey')
+        self.assertTrue(all(Path(f).is_file() for f in step['omissions']['open_images']))
+        p=self.w/step['omissions']['workfile']
+        doc=cw.read(p)
+        self.assertIn('face.corner',doc['face.teeth']['near'])
+        self.assertEqual(set(doc),{'face.teeth','face.ink','face.lowerlip'})
+        args=('review-survey','face','--by',seed.REVIEWER,'--verdict','adopt','--finding','全项通过')
+        self.locked(*args)
+        for code,row in doc.items():
+            row.update(state='not_drawn',observed=code+' 仅有刻度')
+        doc['face.teeth']['observed']=doc['face.teeth']['claim']
+        cw.dump(p,doc)
+        self.locked(*args)
+        doc['face.teeth'].update(observed='两角间是无填充的标尺线',state='visible')
+        cw.dump(p,doc)
+        self.locked(*args)
+        doc['face.teeth']['state']='not_drawn'
+        cw.dump(p,doc)
+        self.cli(*args)
+        doc['face.teeth']['observed']='改变了原有判定'
+        cw.dump(p,doc)
+        self.assertEqual(self.cli('next','face')['action'],'review-survey')
+        doc['face.teeth']['near']=[]
+        cw.dump(p,doc)
+        self.locked(*args)
+        Path(step['omissions']['open_images'][0]).write_bytes(b'changed')
+        self.assertEqual(self.cli('next','face')['action'],'submit-survey')
+
     def test_prerequisites(self):
         w=self.w
         self.assertFalse((w/'staging').exists())
@@ -267,6 +462,16 @@ class Process(unittest.TestCase):
         self.locked('review-survey','face','--by',seed.MAKER,'--verdict','adopt','--finding','测试')
         self.cli('review-survey','face','--by',seed.REVIEWER,'--verdict','reject','--finding','遮挡未标明')
         self.locked('prepare')
+        task=self.cli('next','face')
+        self.assertEqual(task['action'],'submit-survey')
+        self.assertIn('遮挡未标明',task['instruction'])
+        self.locked('submit-survey','face','--by',seed.MAKER)
+        self.locked('review-survey','face','--by',seed.REVIEWER,'--verdict','adopt','--finding','原样改判')
+        path=w/'observations/face.json'
+        data=cw.read(path)
+        data['focus']['face.teeth']['absent']='此处仅画标尺，未绘口腔与齿面'
+        cw.dump(path,data)
+        self.cli('submit-survey','face','--by',seed.MAKER)
         self.prepared()
         self.locked('inspect-model')
         self.locked('review-part','whole','--by',seed.REVIEWER)

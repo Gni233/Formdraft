@@ -137,9 +137,24 @@ class LockInventory(unittest.TestCase):
 
 def topics():
     hair=inventory(True)
+    hair['focus']['hair.crown']=dict(path=[[20,15],[65,15],[16,20],[69,20],[12,25],[73,25]],
+        bands=dict(rows=[dict(left=1,right=2),dict(left=3,right=4),dict(left=5,right=6)],
+                   lines={},visibility='visible'),extra_lines={})
+    hair['focus']['hair.fringe']=dict(path=[[50,40],[72,40],[61,78],[72,78],[82,93],[73,60],
+                                            [45,65],[48,65],[48,90],[54,90]],
+        fringe=dict(strands={'child':dict(cuts=[[1,2],[3,4]],tip=5,split=6)},
+                    windows={'brow':[[7,8],[9,10]]},light='flat ink'))
+    bust=dict(path=[[100,20],[96,30],[92,40],[88,50],[86,60],[87,70],[89,80],[93,90],[97,100]],
+              arc=dict(layer='cloth'),profile=dict(facing='left',extent='full',upper='top',
+                                                    lower='seam',support='cloth only'))
     eye={'eye.axis':dict(path=LEVEL,alignment=eyes.policy(),grid=GRID)}
-    cheeks={}
+    cheeks={'face.corner':dict(path=[[73,100],[83,95],[95,94],[106,95],[112,100]]),
+            'face.teeth':dict(path=[[73,100],[112,100],[83,97],[106,97],[95,96]],
+                              detail=dict(mode='sliver',evidence='one row'))}
     for side,sign in [('left',-1),('right',1)]:
+        eye['eye.lateral.'+side]=dict(detail=dict(mode='band',evidence='three sections'),
+            path=[[118+sign*x,y] for x,y in [(60,50),(54,52),(52,57),(54,51),(60,51),
+                                              (54,53),(58,53),(53,55),(55,55)]])
         for kind in ('eye.fissure.','eye.lower.'):
             eye[kind+side]=dict(arc={},path=[[118+sign*x,50+y] for x,y in ((12,10),(18,8),(46,5),(50,6),(58,8))],
                                 lid=dict(spans=[dict(kind='line',stations=[1,3]),dict(kind='gap',stations=[3,4]),
@@ -147,7 +162,8 @@ def topics():
         cheeks['head.cheek.'+side]=dict(arc={},edge=dict(kind='ink_inner',probes=[
             [1,[118+40*sign,64],[118+44*sign,64],[118+47*sign,64]]]),
             path=[[118+sign*x,y] for x,y in ((44,64),(43,69),(35,76),(24,86),(11,93),(0,95))])
-    packets={'eyes':dict(focus=eye),'face':dict(focus=cheeks),'hair':hair,'whole':dict(linework=plan())}
+    packets={'eyes':dict(focus=eye),'face':dict(focus=cheeks),'hair':hair,
+             'body':dict(focus={'body.bust.front':bust}),'whole':dict(linework=plan())}
     reviews={'whole':dict(linework=review(packets['whole']['linework']))}
     for topic,record in list(packets.items())[:-1]:
         main=next(iter(record['focus']))

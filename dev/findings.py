@@ -37,7 +37,8 @@ def deviations(profiles):
         events['G%02d'%i]=event
     # A short turn can disappear even when all positions pass. Keep this
     # independent of peak/rms and include the source uncertainty in the record.
-    for key,prefix in (('edge','T'),('lid','L'),('locks','F')):
+    for key,prefix in (('edge','T'),('lid','L'),('locks','F'),('profile','P'),('fringe','B'),
+                       ('flow','C'),('facial','M')):
         number=0
         for code,profile in profiles.items():
             for event in profile.get(key,{}).get('events',[]):

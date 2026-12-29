@@ -9,7 +9,7 @@ from statistics import median
 
 import cw as c
 from .comparison import shape_type, register, profiles, turn_reading, segments
-from . import atlas
+from . import atlas, origins, transects
 
 
 def esc(value):
@@ -129,7 +129,7 @@ WIDTH_COLORS={'shoulder':'#007770','waist':'#bb461f','lower':'#6a41af'}
 COLORS=['#006b62','#aa3414','#5b3fa7','#125499','#a22c66','#97600b','#2c5340']
 
 
-def detail_block(w,p,r=None,measurement=None):
+def detail_block(w,p,r=None,measurement=None,*,read,roles):
     method=p['method']
     code=method['focus']
     item=p['focus'][code]
@@ -138,7 +138,9 @@ def detail_block(w,p,r=None,measurement=None):
     continuous=shape_type(code,item)=='curve'
     first=item['source']
     compare=measurement is not None
-    phases=[('reference','参考',first,before,None,'#145686')]
+    source_label=origins.LABELS[roles.get(first,'unknown')][0]
+    phases=[('reference',source_label,first,before,None,'#145686')]
+    chips=transects.bands(transects.scan(read(first),code,item))
     if compare:
         for field,title,col in [('before','改前','#ac4118'),('after','改后','#00695c')]:
             matrix=measurement['matrices'][field]
@@ -148,7 +150,7 @@ def detail_block(w,p,r=None,measurement=None):
     arc=item.get('arc')
     note=''
     if arc:
-        basis='自设目标' if arc['basis']=='designed' else '原图可见'
+        basis='自设目标' if arc['basis']=='designed' else '图上可见'
         note=(f'<p>{basis} · {esc(arc["layer"])}　{esc(item["feature"])} → {esc(item["control"])}'
               f'<br>体积假设与反证　{esc(arc["volume"])}　{esc(item.get("occlusion",""))}</p>')
         note+=('金色标记转向区。邻段方向以竖直向下为零，向画右偏为正。'
@@ -193,6 +195,7 @@ def detail_block(w,p,r=None,measurement=None):
     return f'''<h2>{esc(code)}　同尺度复测</h2>{note}<section class="detail">{detail}</section>
 <p>{msg}　锚点 {anchors}，读图误差约 {method["uncertainty_px"]} px，x 向右，y 向下。</p>
 <table><thead><tr><th>站位</th><th>原坐标 x, y</th>{heads}</tr></thead><tbody>{rows}</tbody></table>
+{chips}
 '''
 
 
@@ -212,8 +215,10 @@ def _document(w,k,p,r=None,measurement=None):
     first=p['focus'][code]['source']
     compare=measurement is not None
     anchors=esc(method['axis'])
-    details=''.join(detail_block(w,one,rec,measurement[key] if compare else None)
-                    for key,one,rec in parts)
+    roles=origins.registry(w)
+    with transects.samples(w) as read:
+        details=''.join(detail_block(w,one,rec,measurement[key] if compare else None,read=read,roles=roles)
+                        for key,one,rec in parts)
     source_list=list(dict.fromkeys([first]+[v['source'] for v in p['focus'].values() if 'absent' not in v]
                                      +([p['width_source']] if 'width_source' in p else [])))
     imgs=''.join(overview(w,p,code,entry,method['axis'] if first==entry else None) for entry in source_list)
@@ -253,6 +258,9 @@ def _document(w,k,p,r=None,measurement=None):
         for kind in (*coverage.SCALES,'use'):
             chosen=rec[kind]
             station='整角' if kind=='use' else f"{chosen['focus']}  #{chosen['station']}"
+            if kind!='use':
+                neighbour=coverage.neighbour(p,kind)
+                station+=' ↔ '+neighbour['name']+' '+str(tuple(neighbour['xy']))
             question=chosen if kind=='use' else chosen['look']
             reply=(r or {}).get('revisit',{}).get(kind,'')
             study+=f'<tr><td>{esc(coverage.NAMES[kind])}</td><td>{esc(station)}</td><td>{esc(question)}</td><td>{esc(reply)}</td></tr>'
@@ -313,6 +321,11 @@ svg{width:100%;max-height:76vh;display:block;margin:.65em auto 0}.detail svg{cur
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;background:white}
 th,td{border-bottom:1px solid #dce2dd;text-align:left;padding:.5em}li{margin:.6em 0}
 .settings{position:sticky;top:0;padding:11px;background:#e5efea;z-index:1}
+.cuts{margin:1em 0;background:#fff;padding:.8em;overflow:auto}.cuts summary{cursor:pointer;color:#00695c}
+.cuts div{display:grid;grid-template-columns:175px 260px 164px;gap:14px;align-items:center;margin:6px 0}
+.cuts span{display:flex;position:relative;background:repeating-linear-gradient(45deg,#dfe3e4 0 3px,#fff 3px 6px)}
+.cuts i{flex:1;height:24px}.cuts span:before,.cuts span:after{content:"";position:absolute;left:50%;margin-left:-5px;border:5px solid transparent}
+.cuts span:before{top:-5px;border-top-color:#0d2f41}.cuts span:after{bottom:-5px;border-bottom-color:#0d2f41}
 button{border:1px solid #819a93;color:#16584c;background:white;padding:6px 17px;cursor:pointer}
 @media print{.settings,button{display:none}section{break-inside:avoid}}"""
 SCRIPT="""

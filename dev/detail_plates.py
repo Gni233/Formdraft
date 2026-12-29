@@ -1,16 +1,51 @@
 """Detail pages bound to the exact surveys and result images, with honest gaps."""
 import math
 from . import comparison as cmp, guided as g, paired_eyes as eyes, locks
-from . import session_plates as sp
+from . import session_plates as sp, origins
 
 
 TITLES={'grid':('正脸中轴与平行辅助线','Frontal alignment'),'levels':('眼位与睑缘','Eyes and lid margins'),'edges':('颊颌起收与肤色边界','Cheek turns and boundaries'),
         'locks':('发束分层与留白','Locks and negative spaces'),'strokes':('描线与交付显示','Outline in both outputs')}
+TITLES['profile']=('正侧视图   /   上胸、前缘与下弧','Side view   /   Chest profile')
+TITLES['fringe']=('额前发束   /   分叉、梢向和额窗','Forelocks and exposed areas')
+TITLES['crown']=('发冠外弧与内部分界','Crown width and internal lines')
+TITLES['marks']=('外眦、口缘与短笔复查','Facial strokes and openings')
 NAMES=('参考','改前','改后')
 COLORS=(sp.VIOLET,sp.RUST,sp.TEAL)
 
 
+def label(w,j,f):
+    if j:
+        return NAMES[j],f[0]
+    return origins.tag(w,f[1])
+
+
 def pages(packets,reviews):
+    for name,group in [('eyes',cmp.facial_marks.EYES),('face',(cmp.facial_marks.RIM,cmp.facial_marks.TEETH))]:
+        if name in packets:
+            focus=packets[name]['focus']
+            codes=[c for c in group if c in focus and 'absent' not in focus[c]]
+            if codes:
+                yield 'marks',(packets[name],reviews.get(name),codes)
+    if 'hair' in packets:
+        e=packets['hair']['focus'].get(cmp.hair_flow.CODE,{})
+        if 'bands' in e and 'absent' not in e:
+            count=len(e['bands']['rows'])
+            for start in range(0,count,10):
+                yield 'crown',(packets['hair'],reviews.get('hair'),(start,min(count,start+10)))
+        for code in cmp.fringe.CODES:
+            e=packets['hair']['focus'].get(code,{})
+            if 'fringe' not in e or 'absent' in e:
+                continue
+            spec=e['fringe']
+            cells=[('strands',k,0,2) for k in spec['strands']]
+            cells.extend(('windows',k,i,i+2) for k,rows in spec['windows'].items()
+                         for i in range(0,len(rows),2))
+            for i in range(0,len(cells),4):
+                yield 'fringe',(packets['hair'],reviews.get('hair'),(code,cells[i:i+4]))
+    if ('body' in packets and 'body.bust.front' in packets['body']['focus']
+        and 'absent' not in packets['body']['focus']['body.bust.front']):
+        yield 'profile',(packets['body'],reviews.get('body'),None)
     for key,part in (('grid','eyes'),('levels','eyes'),('edges','face'),('locks','hair'),('strokes','whole')):
         if part not in packets:
             continue
@@ -82,7 +117,8 @@ def face_grid(b,d,w,p,r,_):
     for j,f in enumerate(plots):
         grid=f[3]
         xy,left,width=canvas(b,w,f,box,210,775,j,len(plots))
-        sp.text(d,left,186,NAMES[j]+'    /    正面',f[0]+'   /   frontal',24,COLORS[j],True,width)
+        zh,en=label(w,j,f)
+        sp.text(d,left,186,zh+'    /    正面',en+'   /   frontal',24,COLORS[j],True,width)
         d.line([xy((0,y)) for y in (box[1],box[3])],fill=sp.INK,width=3)
         for pt in straight:
             dot(d,xy,pt,sp.INK)
@@ -137,8 +173,9 @@ def levels(b,d,w,p,r,_):
             d.line(list(map(xy,pair)),fill=COLORS[i],width=2)
             for pt in pair:
                 dot(d,xy,pt,COLORS[i],7)
-        sp.text(d,left,772,NAMES[j]+'   /   '+eyes.labels(measured),
-                f[0]+'   '+'    '.join(str(v['angle_deg'])+'°' for v in measured.values()),23,COLORS[j],True,width)
+        zh,en=label(w,j,f)
+        sp.text(d,left,772,zh+'   /   '+eyes.labels(measured),
+                en+'   '+'    '.join(str(v['angle_deg'])+'°' for v in measured.values()),23,COLORS[j],True,width)
     for idx,code in enumerate(('eye.fissure.left','eye.lower.left','eye.fissure.right','eye.lower.right')):
         y=813+259*idx
         line=p['focus'][code]
@@ -154,8 +191,9 @@ def levels(b,d,w,p,r,_):
                     d.line([xy(t) for t in pts],fill=color,width=3)
                 for t in pts:
                     dot(d,xy,t,color)
-            label='  '.join(str(a['stations'][0])+'-'+str(a['stations'][1])+' '+a['kind'] for a in line['lid']['spans'])
-            sp.text(d,left,y+11,code+'   '+label,size=19,bold=True,limit=width)
+            parts='  '.join(str(a['stations'][0])+'-'+str(a['stations'][1])+' '+a['kind'] for a in line['lid']['spans'])
+            zh,en=label(w,j,f)
+            sp.text(d,left,y+11,zh+'  '+code+'   '+parts,en+'  '+code+'   '+parts,18,bold=True,limit=width)
     sp.text(d,40,1874,'绿为短直段，紫为弯段。遮挡与未判区只标端点或可见点。左右均按画面方向。角度以向右升为正。',
             'Teal: straight. Violet: curved. Gaps stay open. Positive angles rise to the right.',22)
 
@@ -174,8 +212,9 @@ def edges(b,d,w,p,r,_):
                 xy,left,width=canvas(b,w,f,bounds,y+36,323,j,len(data))
                 pts=clip(f[3])
                 side=code.split('.')[-1]
-                sp.text(d,left,y+13,NAMES[j]+'   /   '+side+('   颏侧收尾' if idx else '   初见肤缘'),
-                        f[0]+'   /   '+side+('   exit' if idx else '   entry'),23,COLORS[j],True,width)
+                zh,en=label(w,j,f)
+                sp.text(d,left,y+13,zh+'   /   '+side+('   颏侧收尾' if idx else '   初见肤缘'),
+                        en+'   /   '+side+('   exit' if idx else '   entry'),23,COLORS[j],True,width)
                 edge=f[4]['edge']
                 note=edge['kind']+'   '
                 if edge['kind']!='unknown':
@@ -214,7 +253,8 @@ def locks_page(b,d,w,p,r,groups):
         bounds=sp.box([pt for values in packs for path in values.values() for pt in path],.12)
         for j,f in enumerate(data):
             xy,left,width=canvas(b,w,f,bounds,y+32,471,j,len(data))
-            sp.text(d,left,y+10,NAMES[j]+'    /    '+view,f[0]+' / '+view,23,COLORS[j],True,width)
+            zh,en=label(w,j,f)
+            sp.text(d,left,y+10,zh+'    /    '+view,en+' / '+view,23,COLORS[j],True,width)
             for index,key in enumerate(keys):
                 color=sp.PALETTE[index%len(sp.PALETTE)]
                 kind=spec['items'][key]['kind']
@@ -259,7 +299,9 @@ def strokes(b,d,w,p,r,cuts):
             for q in (cmp.register(mat,pts) if mat else pts):
                 x,h=xy(q)
                 d.ellipse((x-5,h-5,x+5,h+5),outline=sp.WHITE,width=2)
-            sp.text(d,left,y+9,f'{zone}   #{n+1}    /    {phase}',size=21,color=COLORS[j],bold=True,limit=width)
+            zh,en=origins.tag(w,f[1]) if not j else ({'after':'改后','export':'交换件'}[phase],phase)
+            prefix=f'{zone}   #{n+1}    /    '
+            sp.text(d,left,y+9,prefix+zh,prefix+en,21,COLORS[j],True,width)
             label=reading['status']
             if reading['width_ref_px'] is not None:
                 label+=f'     {reading["width_ref_px"]:.2f} px     C {reading["contrast"]:.1f}'
@@ -267,9 +309,18 @@ def strokes(b,d,w,p,r,cuts):
 
 
 def draw(w,row,token,i,total):
+    from . import profile_plates, mark_plates
     kind,data=row
-    height={'grid':1770,'levels':1924,'edges':1950,'locks':195+620*len(data[2] or []),
-            'strokes':182+240*len(data[2] or [])}[kind]
+    height={'grid':1770,'levels':1924,'edges':1950,'locks':195+620*len(data[2] or []),'profile':1590,
+            'strokes':182+240*len(data[2] or []),'fringe':2220,'crown':1355,'marks':0}[kind]
+    if kind=='marks':
+        height=mark_plates.height(data[2])
+    if kind=='crown':
+        height+=41*(data[2][1]-data[2][0])
+    if kind=='fringe':
+        height=740+372*len(data[2][1])
     board,d=sp.sheet(*TITLES[kind],token,i,total,height)
-    {'grid':face_grid,'levels':levels,'edges':edges,'locks':locks_page,'strokes':strokes}[kind](board,d,w,*data)
+    {'grid':face_grid,'levels':levels,'edges':edges,'locks':locks_page,'strokes':strokes,
+     'profile':profile_plates.chest,'fringe':profile_plates.bangs,'crown':profile_plates.crown,
+     'marks':mark_plates.draw}[kind](board,d,w,*data)
     return board

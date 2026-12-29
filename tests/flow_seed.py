@@ -50,6 +50,8 @@ def _line(code, shift):
     x = 20 + 24 * i
     sign = 1 if i % 2 else -1
     offsets = (0, 1, 2, 3, 4 + i % 3 + shift, 4, 3, 2, 1)
+    if code=='face.corner':
+        return [(x-10+j*2.5,85-dy) for j,dy in enumerate(offsets)]
     return [(x + sign * dx, 20 + 15 * j) for j, dx in enumerate(offsets)]
 
 
@@ -127,12 +129,17 @@ def start(w):
                         path=_line(code, 0),landmarks=STATIONS)
             if code=='look.stroke':
                 item['absent']='合成标尺不代替人物描线'
+            if code in ('face.teeth','face.lowerlip','face.ink'):
+                item['absent']='合成标尺无独立牙弓、唇面或鼻口笔触'
             if 'arc' in item:
                 item['arc'].update(basis='observed', layer='ink', turn=[2, 3],
                                    volume='平面测试笔迹，无体积推断', axis=AXIS,
                                    landmarks=STATIONS, uncertainty_px=1)
             if 'edge' in item:
                 item['edge']=plain(code,item['path'])
+            if 'profile' in item:
+                item['profile'].update(facing='left' if CODES.index(code)%2 else 'right',extent='full',
+                                       upper='start mark',lower='end mark',support='flat ink')
         from dev.coverage import classify
         pending=list(classify(k,p)['missing'])
         check=p['coverage']
@@ -140,7 +147,8 @@ def start(w):
             check['limits']=[dict(ids=pending,state='absent',why='测试标尺无人物其他结构')]
         check['use']='比较缩小标尺的间隔'
         for station,kind in enumerate(('region','joint','detail'),1):
-            check[kind]=dict(focus=method['focus'],station=station,look=kind+' 上侧标线')
+            check[kind]=dict(focus=method['focus'],station=station,look=kind+' 上侧标线',
+                             near=dict(focus=method['focus'],station=5))
         cw.dump(path, p)
 
 
@@ -171,8 +179,30 @@ def make_model(w):
         f.write(b'BLENDER TEST ONLY - INVALID SCENE'.ljust(4097, b'\0'))
 
 
-def review_data(w):
-    """Write only evidence and review fields. Do not compare or sign."""
+def look(w,submit=True):
+    """Exercise the two-step visual pass with synthetic ruler images."""
+    from dev import first_look
+    w=_fixture(w)
+    ids=cw.read(w/'evidence/model.json')['digests']
+    name=first_look.paths(ids)[0]
+    doc=cw.read(w/name)
+    for k,row in doc['items'].items():
+        x=_line(row['focus'],0)[0][0]
+        box=[0,0,*_board(0).size] if k=='whole' else [x-18,12,x+18,150]
+        row['reference']['box']=box
+        row.update(current=dict(file='evidence/after.png',box=box),
+                   counter=dict(file='evidence/other.png',box=box),state='match',decision='retain',
+                   lost=k+' 两端均可辨',added=k+' 中段没有重复线',
+                   shape=k+' 第五站略有偏移',other=k+' 反向偏移仍见两端')
+    cw.dump(w/name,doc)
+    if submit:
+        run(w,'review-look','--by',REVIEWER)
+        run(w,'review-look','--by',REVIEWER,'--verdict','adopt','--finding','测试折线均能追到两端')
+    return w/name
+
+
+def review_data(w,first=True):
+    """Write evidence, optionally sign the visual pass, leave part decisions open."""
     w = _fixture(w)
     review = cw.read(w / 'review.json')
     for name, shift in [('before', 4), ('after', 1), ('other', -3)]:
@@ -188,6 +218,12 @@ def review_data(w):
                  limit='仅测试合成标线，无真实场景')
         if k == 'whole':
             r.update(after_widths=_widths(), width_render=r['after'], width_explanation='三带宽度不变')
+            other=_board(1)
+            other.putpixel((20,21),(10,78,103))
+            other.save(w/'evidence/reopen.png')
+            r['display'].update(export='evidence/reopen.png',setup='合成画幅相同',
+                assessment='合成测试仅一个像素变化',glb_sha256=cw.digest(w/'staging/character.glb'),
+                sites={'skin':dict(at=[20,21],feature='合成标线')})
         for code, answer in r['answers'].items():
             answer.update(proof=r['after'], result=code + ' 第三站残差 1 px')
         samples = r['remeasure']
@@ -200,6 +236,8 @@ def review_data(w):
                 if 'edge' in track[phase]:
                     track[phase]['edge']=plain(code,track[phase]['path'])
     cw.dump(w / 'review.json', review)
+    if first:
+        look(w)
     (w / 'evidence/inspection.md').write_text(
         '合成测试，GLB 仅含一个三角形。原生文件只有模拟字节，未冷开，无人物或美术验收。', encoding='utf8')
 

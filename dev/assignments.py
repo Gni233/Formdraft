@@ -37,21 +37,32 @@ TASKS = {
         ('head.chin','从两侧短弧收到颏端，比较颏宽、切线和唇下转面。斜面与低角度检查独立凸尖或缺口。'),
         ('head.ear','耳根、耳廓、耳甲及后皮怎样接入颅侧？'),
         ('face.ala','标鼻根、鼻尖、鼻翼转向及遮挡，不把暗孔当高度。'),
-        ('face.corner','唇峰、闭缝、下唇中段、嘴角如何接到口腔内壁？')],
+        ('face.corner','从画左口角沿上口缘至画右口角。比较两端入角、肩段和中央相对两角连线的拱高。见 FACIAL.md。'),
+        ('face.lowerlip','沿下唇可见边从两角到中央，分出平段、转角、下缘阴影和口腔边。'),
+        ('face.teeth','从可见口角宽度量齿白的左右止点和上下缘。遮住、无牙或仅一行浅色时分别说明。见 FACIAL.md。'),
+        ('face.ink','哪些笔触属于唇、鼻尖与人中？列出禁画区，斜面查反向描边、浮线、穿插，侧面保留真实外轮廓。')],
     'eyes': [
         ('eye.axis','用头中线作独立纵轴。先画眼、眉、鼻、口、颏和双颊平行辅助线。按画左、画右记录瞳心、内眦、外眦三对。分开原稿角度与静置目标。见 EYES.md。'),
         ('eye.fissure','上睑内缘从内向外，分开短直段、弯段、折向与遮挡，另量上睫覆盖。'),
         ('eye.lower','下睑从内向外，标平段、转角、露白和虹膜下缘的关系。不要默认圆弧。'),
         ('eye.margin','横纵各切一刀，分清眼白、睑返、折层与后方支承。'),
         ('eye.upperlash','标睫毛根线弧度、分束与尾端，区分描线和实体。'),
+        ('eye.lateral','外挑墨尖、眼白外端和向下回收的笔尾各在哪里？量回收处根、中、尾宽度，分清尖楔、短笔或断口，核半闭与全闭。见 FACIAL.md。'),
+        ('eye.lowerlash','逐段识别下睫、下眼线和空白。区分外眦根部接合、眼白边缘和下睫毛，跟随下睑开合。'),
         ('eye.iris','虹膜外环、瞳孔、遮挡、亮斑和眼白有哪些分层？'),
         ('eye.glint','找主副高光、透亮下缘和暗带在遮挡内的位置，换视线和受光方向检查跟随。'),
         ('eye.brow','眉头到眉尾如何随眉弓绕向颞侧？')],
     'hair': [
         ('hair.scalp','标发际、头皮覆盖和耳窗，撤掉主发束查露底。'),
         ('hair.part','分缝、旋心、根部起向和冠部体积如何组织？'),
+        ('hair.crown','先分清外发缘和内部主分界。逐层量发冠两侧展开，追每条可见分界的起收与中段。换斜面分清搭接、描线和暗谷。见 PROFILES.md。'),
         ('hair.window','发束如何围合脸窗，眉眼、眼尾与颊线各被遮去多少？转面复核负形。'),
+        ('hair.fringe','正面额发微测。每个可辨梢在 locks 标 fringe=true，量两道束宽、分叉、梢向，量眉上与近眼的束间留白。见 PROFILES.md。'),
+        ('hair.light','亮带怎样在额发、主束和发尾间衔接或中断？查亮带相位、明暗分界和发缝，分清受光与结构。'),
         ('hair.lock','逐个影响剪影与遮挡的主束量根、走向、宽厚、分叉和尾尖。'),
+        ('hair.temple','沿颞侧至脸窗下缘看内外束何时分开、向哪里收尾。侧面把鬓梢、下颌和口角分开。'),
+        ('hair.tip','追影响剪影的一段梢尖。量进入方向、末段渐细和出向，分开自然收束、平切、回钩与遮挡。'),
+        ('hair.flow','沿根、中段、分叉至梢读纹理方向，斜面查法线和高光跨束误连。不可见的内部结构保留为推断。'),
         ('hair.fork','沿母束弧长做二次分束，安排明脊暗谷和错层收尖。在斜后与使用尺寸查并束。'),
         ('hair.nape','后脑分层、后颈与领口转头时如何避让？')],
     'outfit': [
@@ -82,18 +93,29 @@ ARCS = {
     'eye.fissure': {'left':'画左上睑', 'right':'画右上睑'},
     'eye.lower': {'left':'画左下睑', 'right':'画右下睑'},
     'head.cheek': {'left':'正视图左侧', 'right':'正视图右侧'},
-    'body.bust': {'left':'正视图左胸侧', 'right':'正视图右胸侧', 'front':'侧面胸前至胸下缘'},
+    'body.bust': {'left':'正视图左胸侧', 'right':'正视图右胸侧',
+                  'front':'正侧视图小尺度，从上胸斜坡经最前段、下弧至腰封，沿前缘逐段描线，另标遮挡。见 PROFILES.md'},
     'body.waist': {'left':'正视图左肋腹至髋', 'right':'正视图右肋腹至髋',
                    'front':'侧面腹前至骨盆', 'back':'侧面腰背至上臀'}
 }
 
 
+PAIRS={'eye.lateral':{'left':'画左外眦','right':'画右外眦'}}
+
+
+def card_key(code):
+    pieces=code.split('.')
+    root='.'.join(pieces[:2])
+    return root if is_arc(code) or (len(pieces)==3 and pieces[2] in PAIRS.get(root,{})) else code
+
+
 def routes(items):
     for code,question in items:
-        if code not in ARCS:
+        sides=ARCS.get(code) or PAIRS.get(code)
+        if not sides:
             yield code,question
         else:
-            for side,title in ARCS[code].items():
+            for side,title in sides.items():
                 yield code+'.'+side,title+' · '+question
 
 
@@ -121,9 +143,50 @@ def _term(text,word):
     return word in text
 
 
+BOW = r'(?:蝴蝶结|领结|蝶结|\bbow(?:[ -]?tie|knot)s?\b|\b(?:satin|ribbon|waist|hair|dress|collar)[ -]bows?\b)'
+# Match the immediate noun phrase only. A bow tied to an actual wing
+# needs both tasks, just as a fox tail can carry a fabric bow.
+BOW_WINGS = re.compile(
+    r'(?:双翼|翅膀|翅翼)(?:状|形|式)?(?:的)?(?:蝴蝶结|领结|蝶结)|'
+    r'(?:蝴蝶结|领结|蝶结)(?:的)?(?:左右)?双翼|'
+    r'\b(?:two[ -])?wing(?:s|ed)?[ -](?:shaped[ -])?(?:bow(?:[ -]?tie)?s?|bowknots?)\b|'
+    r"\b(?:bow[ -]?tie|ribbon[ -]bow|waist[ -]bow|hair[ -]bow)(?:['’]s)?[ -]wings?\b",re.I)
+
+
+def motion_cues(brief):
+    """Suggest motion studies only from a request, never from a reviewer's side notes."""
+    clauses=re.split(r'[。；！？，,;!?\n.]|但是|但要|\bbut\b',brief,flags=re.I)
+    def asked(pattern):
+        for clause in clauses:
+            for found in re.finditer(pattern,clause,flags=re.I):
+                before=clause[:found.start()]
+                if re.search(r'(?:不要|不做|不用|无需|不接|不含|不需|不演示|不演|不必|不要求|不使用|跳过|禁止|不带|无|不).{0,8}$'
+                             r'|\b(?:no|not|without|skip|exclude|avoid|omit)\b(?:\W+\w+){0,3}\W*$',before,re.I):
+                    continue
+                if re.search(r'^(?:不需要|不要|不用|跳过|暂缓|不做)',clause[found.end():].strip()):
+                    continue
+                return True
+        return False
+    if asked(r'动捕|动作捕捉|动作重定向|重定向动作|\b(?:mocap|motion[ -]capture|retarget(?:ing)?)\b'):
+        yield 'rig.retarget','核对动作来源和用途，先配源、目标静置姿态和局部轴，再用一处单关节运动排除父骨重复旋转。见 MOTION.md。'
+    if asked(r'行走|走路|步态|漫步|走几步|跑步|奔跑|换撑|\b(?:walking|walk cycle|run cycle|running animation|gait)\b'):
+        yield 'rig.stride','逐次标接地、交接、离地，复测鞋底支撑点位移、地面余量、骨盆路径和循环接缝。见 MOTION.md。'
+
+
+def tasks(text,*,brief=None):
+    """Attach the relevant study to the maker without dropping an independent limb."""
+    topics={**TASKS, **propose(text)}
+    topics['motion']=[*topics['motion'],*motion_cues(text if brief is None else brief)]
+    if re.search(BOW,text,re.I) or BOW_WINGS.search(text):
+        detail=('garment.bow','按固定处区分布结和附肢。逐件查结心、左右回环宽厚、内折空腔与垂带，背面确认支承。不同位置另量。')
+        topics['outfit']=[*topics['outfit'],detail]
+    return topics
+
+
+
 def propose(brief):
     """Give a cue a host before assigning anatomy. Keep unrelated clauses separate."""
-    s=brief.lower()
+    s=BOW_WINGS.sub('蝴蝶结',brief.lower())
     result={k:[('custom.'+k,q)] for k,(terms,q) in EXTRAS.items()
             if k!='tail' and any(_term(s,t) for t in terms)}
     terms,question=EXTRAS['tail']
