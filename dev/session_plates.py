@@ -152,15 +152,66 @@ def trace(d,xy,points,color=TEAL,curve=True):
         d.ellipse((x-radius,y-radius,x+radius,y+radius),fill=color,outline=WHITE,width=1)
 
 
+def common_boxes(views,width=540,height=1140):
+    """Fit together. A single source keeps its original vertical registration."""
+    raw=len({v['source'] for v in views.values()})==1
+    axes=[v['axis'] for v in views.values()]
+    top=min(a[0][1] for a in axes)
+    base=max(a[1][1] for a in axes)
+    frames={}
+    lateral=0.
+    vertical=.5
+    for name,v in views.items():
+        y0,y1=(top,base) if raw else (v['axis'][0][1],v['axis'][1][1])
+        span=y1-y0
+        c.require(span>0,'需要上、下两个对应的对齐平面')
+        pts=v['axis']+[[x,y] for y,l,r in v['levels'].values() for x in (l,r)]
+        x0=min(q[0] for q in pts)
+        x1=max(q[0] for q in pts)
+        mid=(y0+y1)/2
+        lateral=max(lateral,(x1-x0)/span)
+        vertical=max(vertical,max(abs(q[1]-mid) for q in pts)/span)
+        frames[name]=((x0+x1)/2,mid,span)
+    # One pixels-per-reference-height factor for every view. Never fit per column.
+    shared=.94*min(width/max(lateral,1.e-8),height/(2*vertical))
+    boxes={}
+    for name,(cx,cy,span) in frames.items():
+        dx,dy=width*span/(2*shared),height*span/(2*shared)
+        boxes[name]=(cx-dx,cy-dy,cx+dx,cy+dy)
+    return boxes
+
+
+def two_sides(code,v,other=()):
+    """Separate two small, well-separated hand regions, without connecting them."""
+    if code not in ('body.palm','body.thumb','body.forearm','body.nail','body.fingers','body.web'):
+        return None
+    if cmp.shape_type(code,v)!='points' or len(v['path'])<4:
+        return None
+    order=sorted(range(len(v['path'])),key=lambda i:v['path'][i][0])
+    s=[v['path'][i] for i in order]
+    gap,i=max((s[j][0]-s[j-1][0],j) for j in range(1,len(s)))
+    if min(i,len(s)-i)<2:
+        return None
+    groups=[s[:i],s[i:]]
+    if gap<=2*max(8,max(pts[-1][0]-pts[0][0] for pts in groups)):
+        return None
+    indices=[sorted(order[:i]),sorted(order[i:])]
+    bounds=[box([row[idx] for row in (v['path'],*other) for idx in group],.21) for group in indices]
+    rx=max(x1-x0 for x0,y0,x1,y1 in bounds)/2
+    ry=max(y1-y0 for x0,y0,x1,y1 in bounds)/2
+    return [(pts,((a+b)/2-rx,(d+e)/2-ry,(a+b)/2+rx,(d+e)/2+ry))
+            for pts,(a,d,b,e) in zip(indices,bounds)]
+
+
 def overview(board,d,w,p):
     views=p['turnaround']
+    boxes=common_boxes(views)
     for i,name in enumerate(ANGLES):
         v=views[name]
         levels=sorted((row[0],label,*row[1:]) for label,row in v['levels'].items())
-        ext=v['axis']+[[x,y] for y,_,l,r in levels for x in (l,r)]
         left=40+i*560
         text(d,left,152,('正面','侧面','背面')[i],name.upper(),28,TEAL,True)
-        xy=panel(board,w,v['source'],(left,194,540,1140),box(ext,.04))
+        xy=panel(board,w,v['source'],(left,194,540,1140),boxes[name])
         trace(d,xy,v['axis'],VIOLET)
         for j,(y,label,l,r) in enumerate(levels):
             col=PALETTE[j%len(PALETTE)]
@@ -168,8 +219,10 @@ def overview(board,d,w,p):
             _,py=xy((l,y))
             d.line((left,py,left+540,py),fill=col,width=1)
             text(d,left,1364+42*j,f'{j+1:02d}   {label}    {r-l:g} px   /   y {y:g}',size=24,color=col,limit=535)
-    text(d,42,board.height-40,'紫线为各视图中轴。横线按原图高度取样，横宽只说明该层可见投影。',
-         'Vertical axes and named horizontal spans show visible projections, in source pixels.',24)
+    raw=len({v['source'] for v in views.values()})==1
+    note='同源三面按同一原图比例与高度坐标展示。' if raw else '三面按所标上下端统一高度，保留长宽比。'
+    en='Same source coordinates.' if raw else 'Height aligned per marked limits, no stretch.'
+    text(d,42,board.height-40,note+'紫线为中轴，横宽以各自原图像素为单位。',en+' Widths in original pixels.',24)
 
 
 def plots(w,phase):
@@ -213,10 +266,19 @@ def features(board,d,w,cells):
                 for h,x1,x2 in p['widths'][band]:
                     extra.append([(x1,h),(x2,h)])
         bounds=box(path+[pt for line in extra for pt in line],.22)
-        xy=panel(board,w,v['source'],(left,y+34,540,406),bounds)
-        for line in extra:
-            d.line([xy(pt) for pt in line],width=2,fill=VIOLET)
-        trace(d,xy,path,col,cmp.shape_type(code,v)=='curve')
+        groups=two_sides(code,v)
+        if groups:
+            for j,(cluster,area) in enumerate(groups):
+                x=left+j*274
+                xy=panel(board,w,v['source'],(x,y+34,266,406),area)
+                trace(d,xy,[path[t] for t in cluster],col,False)
+                d.rectangle((x+4,y+38,x+99,y+76),fill=PAPER)
+                text(d,x+12,y+57,['画左','画右'][j],['left','right'][j],21,INK,True)
+        else:
+            xy=panel(board,w,v['source'],(left,y+34,540,406),bounds)
+            for line in extra:
+                d.line([xy(pt) for pt in line],width=2,fill=VIOLET)
+            trace(d,xy,path,col,cmp.shape_type(code,v)=='curve')
         note=v['feature']
         if 'arc' in v:
             note=v['arc']['basis']+' · '+v['arc']['layer']+'   '+note
@@ -233,27 +295,43 @@ def comparisons(board,d,w,cells):
         path=src['path']
         record=cmp.compare(p,r,{name:g.pic(w,r[name]) for name in cmp.PHASES})
         points=[path]+[cmp.register(record['matrices'][name],r['remeasure'][name]['path']) for name in cmp.PHASES]
-        bounds=box([q for col in points for q in col])
-        text(d,42,y,code+'    /    '+str(len(path))+' pts     ± '+str(scale['uncertainty_px'])+' px',size=27,bold=True)
-        errors=[max(s[n]['distance'] for s in record['stations']) for n in cmp.PHASES]
-        text(d,1040,y,f'最大站位偏差   {errors[0]:.2f}   →   {errors[1]:.2f} px',
-             f'Max deviation   {errors[0]:.2f}   →   {errors[1]:.2f} px',25,TEAL,True)
+        groups=two_sides(code,src,points[1:])
+        panels=groups or [(list(range(len(path))),box([q for col in points for q in col]))]
+        peak_i=max(range(len(path)),key=lambda n:record['stations'][n]['after']['distance'])
+        peak=record['stations'][peak_i]
+        text(d,42,y,code+'    /    '+str(len(path))+' pts     ± '+str(scale['uncertainty_px'])+' px',size=27,bold=True,limit=800)
+        errors=[peak[n]['distance'] for n in cmp.PHASES]
+        threshold=record['uncertainty_px']
+        summary=f'改后偏差最大的同一站  #{peak_i+1}    {errors[0]:.2f}   →   {errors[1]:.2f} px'
+        text(d,890,y,summary,f'At final peak  #{peak_i+1}    {errors[0]:.2f}   →   {errors[1]:.2f} px',25,
+             RUST if errors[1]>threshold else TEAL,True,803)
         for j,name in enumerate(('reference','before','after')):
             left=40+560*j
             img=src['source'] if j==0 else r[name]
-            xy=panel(board,w,img,(left,y+31,540,395),bounds,record['matrices'].get(name))
-            if j:
-                target=[xy(q) for q in path]
-                if cmp.shape_type(code,src)=='curve':
-                    d.line(target,fill=VIOLET,width=2,joint='curve')
-                for q,actual in zip(target,points[j]):
-                    d.line((q,xy(actual)),fill=VIOLET,width=2)
-                    d.ellipse((q[0]-4,q[1]-4,q[0]+4,q[1]+4),outline=VIOLET,width=2)
-            trace(d,xy,points[j],(VIOLET,RUST,TEAL)[j],cmp.shape_type(code,src)=='curve')
-            peak=max(record['stations'],key=lambda z:z['after']['distance'])
-            label=(f"同一站  {peak['id']}" if j==0 else
+            color=(VIOLET,RUST,TEAL)[j]
+            for part,(ids,bounds) in enumerate(panels):
+                width=266 if groups else 540
+                l=left+part*274
+                xy=panel(board,w,img,(l,y+31,width,395),bounds,record['matrices'].get(name))
+                is_curve=cmp.shape_type(code,src)=='curve'
+                if j:
+                    target=[xy(path[t]) for t in ids]
+                    if is_curve:
+                        d.line(target,fill=VIOLET,width=2,joint='curve')
+                    for q,t in zip(target,ids):
+                        d.line((q,xy(points[j][t])),fill=VIOLET,width=2)
+                        d.ellipse((q[0]-4,q[1]-4,q[0]+4,q[1]+4),outline=VIOLET,width=2)
+                trace(d,xy,[points[j][t] for t in ids],color,is_curve)
+                if peak_i in ids:
+                    x0,y0=xy(points[j][peak_i])
+                    for radius,col,stroke in [(13,WHITE,4),(12,INK,2)]:
+                        d.ellipse((x0-radius,y0-radius,x0+radius,y0+radius),outline=col,width=stroke)
+            en=name+('  L  /  R' if groups else '')
+            label=(f"参考  #{peak_i+1}   {peak['id']}" if j==0 else
                    f"{('改前' if j==1 else '改后')}    Δx {peak[name]['dx']:+.2f}    Δy {peak[name]['dy']:+.2f}")
-            text(d,left,y+460,label,f"{name}   {peak['id']}",24,(VIOLET,RUST,TEAL)[j],True,530)
+            text(d,left,y+454,label,en+'  #'+str(peak_i+1),23,color,True,535)
+            if groups:
+                text(d,left,y+487,'画面左手区   /   画面右手区','Screen left  /  Screen right',19,INK,False,535)
 
 
 def gray(board,d,w,k):
@@ -304,12 +382,17 @@ def fingerprint(w,phase):
     return g.signature(g.validate_all(w,g.load(w,'review.json')['items']))
 
 
+def packet_key(phase,data):
+    """A new renderer has its own paths, keeping prior read-only plates intact."""
+    return phase+'-r2-'+data[:16]
+
+
 def show(w,a):
     phase=a.phase
     c.require(phase in PHASES,'选择 --phase survey 或 compare')
     data=fingerprint(w,phase)
     entries=plots(w,phase)
-    packet_id=phase+'-'+data[:16]
+    packet_id=packet_key(phase,data)
     folder='evidence/session/'+packet_id
     g.local(w,folder).mkdir(exist_ok=True,parents=True)
     files={}
@@ -330,7 +413,7 @@ def show(w,a):
 
 def checked(w,phase,data):
     rec=g.load(w,'session/'+phase+'.json')
-    packet=phase+'-'+data[:16]
+    packet=packet_key(phase,data)
     c.require(rec['input']==data and rec['phase']==phase and rec['packet']==packet,phase+' 测绘图已过期')
     expected=[f'evidence/session/{packet}/{i:02d}-{row[0]}.png' for i,row in enumerate(plots(w,phase),1)]
     c.require(expected and list(rec['images'])==expected,phase+' 缺图或图序错误')
