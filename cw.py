@@ -106,7 +106,7 @@ def start(w,a):
     for ref in refs:
         valid_image(ref)
     w.mkdir(parents=True,exist_ok=False)
-    for sub in ['observations','evidence','output','inputs']:
+    for sub in ['observations','evidence','inputs']:
         (w/sub).mkdir()
     sources = {}
     for i,p in enumerate(refs):
@@ -115,7 +115,10 @@ def start(w,a):
         shutil.copyfile(p,w/name)
         sources[name] = digest(w/name)
     dump(w/'brief.json',dict(brief=a.brief,rights=a.rights,references=sources))
-    print('先用 team 明确负责人和复核分工，再用 next 接收当前工作。初读或空表均不能交付。')
+    if a.json:
+        print(json.dumps(dict(rule=guided.RULE,**guided.status(w)),ensure_ascii=False))
+    else:
+        print(guided.RULE,'先用 team 明确负责人和复核分工，再用 next 接收当前工作。')
 
 def safe(w,name):
     p = (w/name).resolve(strict=True)
@@ -166,7 +169,9 @@ def gate(w):
 
 def freeze(w,existing=False):
     scope=gate(w)
-    fp = {'plan':digest(w/'plan.json'),**guided.baseline(w)}
+    basis=guided.baseline(w)
+    shown=guided.session.shown(w,'survey',guided.signature(basis))
+    fp = {'plan':digest(w/'plan.json'),'survey_display':shown,**basis}
     if (w/'review.json').exists():
         require(guided.load(w,'review.json')['baseline']==fp,'方案已改，保留已有版本并建立独立修订。')
     else:
@@ -180,6 +185,7 @@ def freeze(w,existing=False):
 def check(w,write=True):
     freeze(w,existing=True)
     scope=gate(w)
+    guided.insured_model(w)
     record=read(w/'review.json')
     evidence={}
     limits=[]
@@ -196,7 +202,7 @@ def check(w,write=True):
         require(r['decision'] in ('adopt','revert','unresolved'),k+' 需如实给出决定')
         if r['decision']!='adopt':
             limits.append([k,r['decision']])
-    native=safe(w,'output/character.blend')
+    native=safe(w,'staging/character.blend')
     with native.open('rb') as f:
         require(f.read(7)==b'BLENDER','需保存未压缩的 Blender 工程以供检查')
     require(native.stat().st_size>4096,'工程过小')
@@ -207,17 +213,18 @@ def check(w,write=True):
         evidence['evidence/expressions.md']=digest(safe(w,'evidence/expressions.md'))
         require(any(p.get('targets') for m in glb['meshes'] for p in m['primitives']),'GLB 缺形态键')
         require(filled(safe(w,'evidence/expressions.md').read_text(encoding='utf8')),'缺表情映射和复位说明')
-    for name in ['review.json','output/character.blend','output/character.glb','evidence/inspection.md']:
+    for name in ['review.json','staging/character.blend','staging/character.glb','evidence/inspection.md']:
         evidence[name]=digest(safe(w,name))
     require(filled((w/'evidence/inspection.md').read_text(encoding='utf8')),'需记录冷开、整角复看和未决项')
     proof=guided.validate_all(w,record['items'])
-    result=dict(files=evidence,limits=limits,baseline=record['baseline'],**proof)
+    shown=guided.session.shown(w,'compare',guided.signature(proof))
+    result=dict(files=evidence,limits=limits,baseline=record['baseline'],comparison_display=shown,**proof)
     if write:
         guided.save(w,'evidence-index.json',result,replace=True)
     return result
 
 def read_glb(w):
-    p=safe(w,'output/character.glb')
+    p=safe(w,'staging/character.glb')
     with p.open('rb') as f:
         magic,version,size,n,kind=struct.unpack('<4sIIII',f.read(20))
         require(magic==b'glTF' and version==2 and size==p.stat().st_size and kind==0x4e4f534a and 0<n<size,'GLB 文件头无效')
@@ -233,22 +240,25 @@ def preview(w,a):
         print('已取消本题演示，建模和交付继续。')
         return
     require(not stop.exists(),'用户已取消，不能自动重启')
-    print(NOTICE,flush=True)
     if a.command=='notice':
+        print(NOTICE,flush=True)
         return
+    require(guided.status(w).get('state')=='sealed','当前工件尚未通过盖章复核，演示入口已关闭')
     require(a.notified,'先在对话发出提示，再用 --notified。无需等待确认。')
+    if not a.json:
+        print(NOTICE,flush=True)
     read_glb(w)
     exe=a.godot or os.getenv('GODOT') or shutil.which('godot4') or shutil.which('godot')
     if not exe:
         print('未找到 Godot。请将交付 GLB 拖入',ROOT/'workbench/Character-Workbench.html','。离线回放不含实时弹簧。')
         return
-    proc=subprocess.Popen([exe,'--path',str(ROOT/'live'),'--',str(w/'output/character.glb'),str(stop)])
+    proc=subprocess.Popen([exe,'--path',str(ROOT/'live'),'--',str(w/'staging/character.glb'),str(stop)])
     print('仅本次预览 PID',proc.pid,'。停止请执行 cw.py stop 并指定相同 --work。')
 
 def main():
     _digest.cache_clear()
     _image_signature.cache_clear()
-    p=argparse.ArgumentParser(description=__doc__)
+    p=argparse.ArgumentParser(description=guided.RULE,allow_abbrev=False)
     p.add_argument('command',choices=['study','examples','start','plan','prepare','check','notice','demo','stop']+guided.GUIDED)
     p.add_argument('query',nargs='?',default='')
     p.add_argument('--work',type=Path)
@@ -264,6 +274,8 @@ def main():
         return atlas.show(a.query)
     if a.command=='study':
         return study(a.query)
+    if a.command=='verify-package':
+        return guided.run(None,a)
     require(a.work,'指定 --work 工作目录')
     w=a.work.resolve()
     if a.command in ('next','status') and not (w/'brief.json').is_file():
@@ -284,6 +296,6 @@ if __name__=='__main__':
         main()
     except (ValueError,KeyError,OSError,TypeError,IndexError,struct.error,AttributeError,OverflowError) as e:
         if '--json' in sys.argv:
-            print(json.dumps(dict(state='blocked',can_finish=False,reason=str(e)),ensure_ascii=False))
+            print(json.dumps(dict(rule=guided.RULE,state='blocked',can_deliver=False,can_finish=False,reason=str(e)),ensure_ascii=False))
             sys.exit(2)
         sys.exit('未完成 / '+str(e))

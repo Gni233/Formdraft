@@ -1,5 +1,9 @@
 # 从委托到交付
 
+**只有程序签发完成章，并把章随作品发给用户，才算做完。无章一律是在制品。** 只用当前工件的 `python -X utf8 cw.py deliver --work work/one --json` 取件。退出码为 0 且 `can_deliver=true` 时，必须把 `attachments` 中的完成章原图直接展示，并附同编号交付包。停止、咨询及按用户要求查看的在制图不算完成。
+
+**建前、复测两次都必须把合格测绘图逐张展示在用户会话。** 用 `show-maps --phase survey` 和 `show-maps --phase compare` 取齐 `required_images`，可分批发。先发图，再据实 `record-show`，无需用户回复。只给路径、缩略拼图、HTML 或写“已测绘”都不算。
+
 在仓库根运行，示例用 `work/one`。所有 `--work` 都指向同一题。记录中的图像路径一律相对此目录。将示例中的身份、问题、数字、授权与判断换成本题实际情况。原件、图板、模型与收据都只留本地。每一步之后运行 `next`，并行时指定专项。目录不存在时它先提示立项。
 
 ## 1　建题、调度和读图
@@ -47,11 +51,11 @@ python -X utf8 cw.py examples whole
 
 ### 专项的测绘记录
 
-`observations/专项.json` 中，`view` 写镜头、姿态、遮挡，`scale` 写对齐锚点、单位和误差来源，`detail` 指向本题专门的局部证据图。每个 `focus` 子项保留原问题，填 `source`、`path`、`feature`、`control`，分别记录登记图、原图像素坐标、可见形态及实际构造动作。用 `inputs/ref-0.png` 这样的路径，左上为原点，向右和向下为正。每个对象必须有自己的路径，不能复制另一项的读数。确实不存在的子项保留 `source` 并说明 `absent`，看不见的结构须另作设计与验证。每个图层必须能对应到本题的新证据。
+`observations/专项.json` 中，`view` 写镜头、姿态、遮挡，`scale` 写对齐锚点、单位和误差来源，`detail` 指向本题专门的局部证据图。每个 `focus` 子项保留原问题，填 `source`、`path`、`feature`、`control`，分别记录登记图、原图像素坐标、可见形态及实际构造动作。用 `inputs/ref-0.png` 这样的路径，左上为原点，向右和向下为正。每个对象必须有自己的路径，不能复制另一项的读数。先做[九站比较练习](COMPARE.md)，弄清误差方向和归因。确实不存在的子项保留 `source` 并说明 `absent`，看不见的结构须另作设计与验证。每个图层必须能对应到本题的新证据。
 
 **路径跟着形态走。** 分离锚点用 `kind: points`，至少三个不同点。曲线用 `kind: curve`，至少两段各有中间采样，按弧线顺序覆盖起点、极值与终点。颊颏、唇线、上睫线等默认为曲线。遮挡处拆开另记，不得穿过遮挡直连。仅余分散点时注明 `occlusion`。图板报告的 `omit_error_px` 指去掉一点后它与相邻弦的最大距离，帮助找到不能略过的弯折，不能证明真实边界已贴准。
 
-以下是一个字段片段，只说明数据接口。只保留本题的实测数值。`method` 选一个最能改变决定的 `focus` 作为本轮同点复测的主项，其他子项仍须逐项交证。`plate` 为示例图文件名去掉扩展名。
+以下是一个字段片段，只说明数据接口。只保留本题的实测数值。`method` 选一个最能改变决定的 `focus` 作为主项，全部可见子项随主项一起复测。`method.axis_names` 写明标尺两端的含义，`method.witness`、`witness_name` 是不参与变换的第三点和名称。第三点须远离标尺直线。所有普通副项各在自己的 `focus` 项内填 `landmarks`，主项在 `method` 填，规定长弧在 `arc` 填。若多个子项同图同视角，可以共用方法中的标尺、标尺名、第三点和误差。不同来源或不同相机时必须在普通副项的 `registration` 或独立弧的 `arc` 另填这几项，同一张三视图的不同面也要分开。每一站都按真实位置命名。`plate` 为示例图文件名去掉扩展名。
 
 ```json
 {
@@ -60,20 +64,64 @@ python -X utf8 cw.py examples whole
     "focus": "eye.upperlash",
     "application": "把外尾抬升和鼻侧减薄分开控制，保护眼裂内缘",
     "axis": [[72,110],[226,110]],
-    "landmarks": ["外尾","外侧根","弧顶","内侧过渡","内端"],
+    "axis_names":["左内眦","右内眦"],
+    "witness":[150,147],
+    "witness_name":"鼻底中点",
+    "landmarks": ["外尾","外尾根","外侧根","外侧坡","弧顶","内侧坡","内侧过渡","内根","内端"],
     "uncertainty_px": 1.5
   },
   "focus": {
     "eye.upperlash": {
       "source": "inputs/ref-0.png",
       "kind": "curve",
-      "path": [[60,99],[82,93],[110,89],[139,94],[155,107]],
+      "path": [[60,99],[71,96],[82,93],[96,90],[110,89],[125,91],[139,94],[148,99],[155,107]],
       "feature": "外端分两束，弧顶偏外",
       "control": "将外尾束的两个末端控制柄分开，并保持内眦锚点"
     }
   }
 }
 ```
+
+<a id="arcs"></a>
+### 先定长弧，再核对同一段
+
+先读 [长线如何决定体块](SKILL.md#先画决定体块的长线)。`plan` 展开 `head.cheek` 的正面左右，`body.bust` 的正面左右和侧视前缘，`body.waist` 的正面左右及侧视前后缘。`left/right` 按画面，`view` 另写角色朝向。沿同一层自上而下画，胸侧和腰侧在下肋附近交接。先画整条线，再命名需要复找的位置。下面是虚构的单段格式示意。
+
+```json
+{
+  "head.cheek.left": {
+    "source":"inputs/ref-0.png",
+    "path":[[31,35],[31,40],[31,44],[32,48],[33,51],[35,54],[38,57],[42,59],[46,61],[50,62],[55,63]],
+    "feature":"上段近直，转入短斜面，再渐平收到底",
+    "control":"固定眶缘和颏底，移动斜面两端手柄，向上下过渡",
+    "arc":{
+      "basis":"observed","layer":"skin","turn":[5,7],
+      "volume":"口侧向前托住远颊。换斜面若颏侧凹陷，复位后改前后支撑",
+      "axis":[[43,25],[67,25]],"uncertainty_px":1,
+      "landmarks":["眶下","眶颊","颊宽处","颊下","转入","颌弧","转出","颌前","颏侧","颏底外","颏底"]
+    }
+  }
+}
+```
+
+- `turn` 用从 1 起的点号标一段，两侧各留邻点。确为尖角可同号。图板金色带由作者指定。入、出、末为相邻弦的方向，竖直向下为零，偏向画右为正。调换图层、核对墨宽，勿把一两个像素的方向波动当美术结论。所有弧都在 `arc` 里填标尺、误差与站名，包括主项，弧会忽略 `method` 中的三项同名字段。
+- 一段只追一层，`skin` 为肤缘，`cloth` 为衣缘，`ink` 为笔触。换层或发遮就停，续段另加同前缀子项，如 `head.cheek.left.tip`。看不见转向时设 `turn: []`，在该项写 `occlusion`，只画剩下的连续部分，最短两点。全遮或缺视图时，登记自绘方案或获准的生成稿，写 `basis: designed` 和 `occlusion` 说明未知。原图可见段写 `observed`。`volume` 另写三维支撑和能推翻它的视角。腰部露肤窗只约束局部覆盖。
+- `prepare` 后主项沿用 `remeasure.before/after`，其余弧在 `remeasure.arcs[子项编号].before/after`，其他可见子项在 `remeasure.features[子项编号].before/after`。各自重描 `axis`、`witness`、`path`，按名称找到实际转折前后，不抄旧坐标。逐段填同一 `layer`。另用侧图时填 `image`，留空沿用主项图。若新图遮住原站，换可比镜头，仍不可比就保留未决。运行 `map face --compare` 或 `map body --compare`，先看同层三列与各段走向，再按 `answers` 逐项回答，并用反证角、实物横截复核体积。复测的是作者在图上重标的弧，未从模型自动辨认。
+- **迁移旧记录。** 协议 2 的原件与旧收据留存。在新目录按前文重新登记原图并运行 `plan`，只移入仍适用的首读、控制和同名实测。单边 `head.cheek` 按画面归侧，另一边重新读图。补胸腰方案后重新提交、冻结和复测。地图及复核结果按 `profiles[子项编号]` 查阅。旧签字不会扩展到新段。
+
+### 会话图的精度与范围
+
+主项和每段独立长弧都要按真实取样分辨率标出不确定度。标尺长度至少是误差的四倍。对可见连续曲线，弧长达到误差的 4、16、32 倍时，至少分别实测 5、7、9 个不同位置。任一相邻段不得跨过全弧的 36%。这是程序能检查的最低取样密度。极值、拐点、遮挡、厚度收放、轮廓承接处按需要加站。不可用插值、重复点、夸大误差或虚构断口凑数。图中看不清时用获准的其他视角或单独标记的设计依据。
+
+委托明确为三视图时，`whole` 的 `turnaround` 需要 `front`、`side`、`back` 三项。即使共用一张原图也要分开量。其他委托实际有三面时也应主动填入。各面 `source` 指向登记图，`axis` 是从上到下的两个定位点，`levels` 用同名同序的至少六个高度给出各自的 `[y,左界,右界]`。取样要到上、下四分之一内，区分可见衣缘、轮廓和人体。示例只展示一面。
+
+```json
+{"source":"inputs/ref-0.png","axis":[[216,34],[212,951]],
+ "levels":{"头顶":[39,200,230],"眼线":[114,182,249],"肩峰":[195,136,292],
+           "腰线":[301,158,269],"下摆":[820,37,386],"支承":[950,164,268]}}
+```
+
+### 其他专项
 
 - **整角 whole**　将 `width_source`、`alignment`、`tolerance_percent` 设为登记图、对齐依据和事先确定的百分比容限。`widths.height` 用可复找的高度，`shoulder`、`waist`、`lower` 为肩袖、腰身、髋或下段三带，每带按 y 递增给 `[y,左界,右界]`。至少三条不同高度，建议连续取样，存可见层中位宽。先分开袖与腰，不能把臂展当躯干。限头部等局部委托且已按原文排除身体时，可以用 `levels` 给三个字段另命名，并在 `level_constraint` 引用原话。禁止编造不可见的全身数据。
 - **手部 hands**　按角色本人 L、R 记录 `orientation`，分清可见面、桡侧、掌向与手势。读[手部锚点说明](dev/hand-anchors.md)。衣袖遮挡的手臂须从前臂连续追到腕口。拇根、四指弯向与指甲要彼此支持。
@@ -82,17 +130,48 @@ python -X utf8 cw.py examples whole
 ```sh
 python -X utf8 cw.py map whole --work work/one
 python -X utf8 cw.py submit-survey whole --by 形体席 --work work/one
+python -X utf8 cw.py review-survey whole --by 独立复核 --verdict adopt --finding "复读原图后的取舍和保护区" --work work/one
 python -X utf8 cw.py next --work work/one
+```
+
+对所有专项做完以上步骤。有缺口用 `--verdict reject` 退回。运行以下第一条后停下来，逐张看图，把它返回的全部 `required_images` 在用户会话中直接展示，按用户能看清的原尺寸分批附图，说明读到的形态和限制。展示动作和登记命令分开。发完后用真实批号、实发张数和消息标识或消息首句登记。不要写下面的占位值。没有发图能力就说明阻塞，禁止填写虚假回执。若执行者通过上游代理转发，须由上游真实展示并回传对应信息。无需用户回话。
+
+```sh
+python -X utf8 cw.py show-maps --phase survey --work work/one --json
+```
+
+```sh
+python -X utf8 cw.py record-show --phase survey --packet "本批编号" --shown 6 --by 主控 --message "这次发图消息的实际首句" --work work/one
 python -X utf8 cw.py prepare --work work/one
 ```
 
-每项重复认领、测绘和提交。`map` 在 `evidence/maps/` 生成离线 HTML，原图、样点、三带和图层可独立查看。点击局部重定中心，滑块同步放大。使用本地受信任的查看器，默认不主动打开外部浏览器。没有 HTML 预览时，亲看原图和带标线的独立图、逐站检查数值，说明哪些交互未复看。图板内含私人图像，禁止上传。
+`map` 在 `evidence/maps/` 生成离线 HTML，原图、样点、三带和图层可独立查看。点击局部重定中心，滑块同步放大。使用本地受信任的查看器，默认不主动打开外部浏览器。没有 HTML 预览时，亲看原图和带标线的独立图、逐站检查数值，说明哪些交互未复看。图板内含私人图像，禁止上传。
 
 `prepare` 前主控亲看实际图板，先从整角缩到局部，再回到使用尺寸。修改输入、测绘或控制后重交受影响项。`prepare` 固定本题来源、分工、方案和每项测绘摘要，生成 `review.json`。冻结后若发现原依据错误，保留本版，另起修订目录。普通模型返工可在同一题内另存版本并更新交付文件。
 
-## 3　制作、同点复测和交付
+## 3　实际形体、同点复测和交付
 
-按冻结的构造动作做可逆修改。保存未压缩的 `output/character.blend`，导出同一角色的自包含 `output/character.glb`，保留实际蒙皮与表情目标。`inspect-model` 只读当前场景中普通浮点坐标的图元，暂不支持压缩或稀疏的 POSITION。原生脚本、素材和交付模型留在本题目录。
+`prepare` 才开启 `staging/`。在这里保存本次未压缩的 `character.blend`。先用实际素体去发、去耳、去颈、去衣物遮挡检查。填写工作目录中的 `forms.json`，仅保留本题范围内的 `face` 或 `body`。选取真实头面、躯干主体和各自解剖坐标对象，局部 +Z 向上、−Y 向前，`eye_z` 用指定坐标内的眼线高度。身体联体时用顶点组或材质选区隔离四肢，空选区会退回。示例名称须换成实际对象。
+
+```json
+{"face":{"object":"SkinHead","frame":"HeadAxes","eye_z":0.05},
+ "body":{"object":"Body","frame":"Rig","vertex_group":["hips","spine","chest"],"opposite":true}}
+```
+
+```sh
+python -X utf8 cw.py inspect-form --blender "/path/to/blender" --work work/one
+python -X utf8 cw.py next --work work/one
+```
+
+工具以关闭自动执行的后台 Blender 重开本版工程，用视窗求值网格，输出 768 方图、正面、约 22°、45°、纯侧与 95 层横截。可选 `opposite` 增开三张反角。报告区分投影方向变化、最外支撑的深度跳变和切口。诊断用于定位，不能把开边当成皮肉折角。把反光、法线和外形分开，在最窄视角反证。程序点出的截面必须亲自查。`next` 返回 `inspection.findings` 文件，每个 H 编号保留 `measured` 原值，填实际对应的 `focus`、另一灰模方向 `counter_view`（front、near、turn、side 之一）、具体 `cause` 和 `decision`。与参考走向一致用 `reference`，有明确设计依据用 `design`，确认是切口或遮挡用 `boundary` 或 `occlusion`。未解释的真实缺陷必须返工。在 `--finding` 给出对应位置和保留或返工依据。按 `next` 逐区完成，以下仅示语法。
+
+```sh
+python -X utf8 cw.py review-form face --by 独立复核 --verdict adopt --front "正面颊颏走向" --near "眼下到耳前" --turn "近远两侧承接" --side "侧颏到颌底" --finding "横切读数和转向处置" --work work/one
+```
+
+有问题用 `--verdict reject`，返工后重新提取并复核。工程、选择或姿态被改，旧有复核和交付资格同步失效。
+
+按冻结的构造动作做可逆修改。保存未压缩的 `staging/character.blend`，导出同一角色的自包含 `staging/character.glb`，保留实际蒙皮与表情目标。`inspect-model` 只读当前场景中普通浮点坐标的图元，暂不支持压缩或稀疏的 POSITION。原生脚本、素材和交付模型留在本题目录。
 
 ```sh
 python -X utf8 cw.py inspect-model --work work/one
@@ -101,11 +180,12 @@ python -X utf8 cw.py measure hands --work work/one
 python -X utf8 cw.py map eyes --compare --work work/one
 ```
 
-第一条生成 `evidence/model.json`。其他命令在相应实测字段写好后可随时运行，无需先判采用。每个 `review.json → items → 专项` 应包含以下内容。
+第一条生成 `evidence/model.json`。其余是分阶段使用的命令示例。专项依次开放形体（face、body）、构件（如 hands、eyes、hair、outfit 和特有部件）、外观与表演（skin、expression、motion）、整角（whole）。同一阶段可并行。以 `next` 的指示为准。进入下一阶段前，对本阶段各项执行 `map 专项 --compare`，逐一看图并 `review-part`、处理反馈。每个 `review.json → items → 专项` 应包含以下内容。
 
-- `before`、`after`、`other_view` 分别指向改前、改后和反证视角的独立图像。`remeasure.before` 和 `remeasure.after` 分别填写各图原坐标的 `axis` 与 `path`，锚点方向和复测点次序必须与最初一致。工具只平移、转动、等比缩放，不能消除透视、表情和姿态差异。比较页给出叠线、逐点偏差、距离变化及偏离更远的点。转面或遮挡导致点不对应时先改用可比镜头。
+- `before`、`after`、`other_view` 分别指向改前、改后和反证视角的独立图像。`remeasure.before` 和 `remeasure.after` 分别填写各图原坐标的 `axis`、`witness` 与 `path`，锚点方向和复测点次序必须与最初一致。工具只平移、转动、等比缩放，不能消除透视、表情和姿态差异。比较页给出叠线、逐点偏差、距离变化及偏离更远的点。转面或遮挡导致点不对应时先改用可比镜头。
+- `map 专项 --compare` 会按子项返回 `reading`。对每个超过误差且比改前更远的站位，`findings` 文件列出 D 编号，逐站填写 `cause`、`decision` 及 `counter_view`。后者必须是该专项的 `other_view` 相对路径。结论须有反证图支持，视角、遮挡和保护项取舍分别用 `projection`、`occlusion`、`tradeoff`。真实缺陷先返工。没列出文件时无需补造异常。
 - `answers` 逐项沿用原来的 `control`，填写实测 `result` 和改后局部 `proof`。`response` 写变化，`protection` 写保护区复测，`challenge_result` 写反证视角，`rollback_result` 回答退回条件，`limit` 写限制。`decision` 可为 `adopt`、`revert`、`unresolved`。后两种须继续处理，不能报完整候选。若退回后决定用原版，按最终采用的实物重新比较。
-- 整角另填 `width_render`、`after_widths`，保持同尺度同层。对超出原容限和上下反向的变化写 `width_explanation`，复核人判断是否应退回。手部提交两手的锚点及掌、背、轻屈，见[字段表](dev/hand-anchors.md)。
+- 整角另填 `width_render`、`after_widths`，保持同尺度同层。上下反向的变化写 `width_explanation`。超出事前容限必须返工，不得改阈值或只写解释。整角的成片和反证图用 PNG。手部提交两手的锚点及掌、背、轻屈，见[字段表](dev/hand-anchors.md)。
 - 把原生冷开、交换件重读、整角使用尺寸与局部复核、换装与未决项写进 `evidence/inspection.md`。需要表情时在 `evidence/expressions.md` 写控制映射、半程、互斥、组合、实测和复位。专业复核者先打开图板，再签署可追溯的观察结果。
 
 有用户反馈时立即记录，不必等到交付。`flag` 使该专项的旧复核失效。用本版同子项证据复核后，`resolve` 引用 `answers` 中的同一个 `proof`。没有问题无需运行这两条。
@@ -117,16 +197,24 @@ python -X utf8 cw.py review-part hands --by 独立复核 --finding "本题实际
 python -X utf8 cw.py resolve hands --issue 问题编号 --by 独立复核 --proof evidence/palm.png --finding "该手的改后证据与原问题如何对应" --work work/one
 ```
 
-每个专项都要 `review-part`。若未看过本版比较页，命令会先生成页面并停在待复核。查清问题后继续。改模型要重新 `inspect-model` 并按新版本复核。
+每个专项都要 `review-part`。若未看过本版比较页，命令会先生成页面并停在待复核。查清问题后继续。改模型要从 `inspect-form` 重开。所有专项通过后生成复测图，再次直接展示所有 `required_images`，包含同标尺三列图和原生形体图。将 `record-show` 中示例值换成实发信息。
 
 ```sh
-python -X utf8 cw.py check --work work/one
-python -X utf8 cw.py finish --by 主控 --finding "本版真实适用边界和未验证项" --work work/one
-python -X utf8 cw.py status --json --work work/one
+python -X utf8 cw.py show-maps --phase compare --work work/one --json
 ```
 
-**宿主接入**　每次准备宣布完成时，从可信仓库执行最后一条，读取标准输出 JSON 和退出码。0 且 `can_finish=true` 才表示本版记录齐备的候选。3 表示仍有待办，按 `action` 和 `part` 继续。2 表示输入或文件阻塞，核对 `reason`。不能只读旧的 `candidate.json`。用户要求停时立即停。仅技术受阻时，保留可交部分、真实限制和下一步。检查不能证明外部 AI 实际读图、文件对应正确、艺术质量已通过或用户已验收。
+```sh
+python -X utf8 cw.py record-show --phase compare --packet "本批编号" --shown 7 --by 主控 --message "复测消息的实际首句" --work work/one
+python -X utf8 cw.py check --work work/one
+python -X utf8 cw.py finish --by 主控 --finding "本版真实适用边界和未验证项" --work work/one
+python -X utf8 cw.py deliver --json --work work/one
+```
 
+**必须把程序完成章原图展示给用户，并附同编号 ZIP。** `finish` 仅记录主控结论。`status` 和 `verify-seal` 不出件。`deliver` 每次从当前工件重算全部依赖，核对工程、复核、反馈、图版、记录和打包字节。程序在 `release/编号/` 一次性放入两件成品。ZIP 含章、清单、原生与交换件、整角和反证图、检查说明。不要将私有路径、凭据或非授权信息写进交付说明和原生工程。
+
+宿主应从可信版本现场执行最后一条，拒绝异常、空输出及非零退出码。只有 `can_deliver=true` 时按返回的 `attachments` 原序展示章、附包并核对 `sha256`。禁止手写、复用旧章、提交在制目录或事后追认。出现新反馈立即 `flag`，旧包只保留为历史。遇到损坏先隔离旧目录再检查。离线 `python -X utf8 cw.py verify-package --bundle 文件名.zip` 只检查包内一致性。原工作目录 `verify-seal --work work/one --json` 可核验此刻是否仍有效。
+
+状态码 3 表示有待办，2 表示输入或文件阻塞。按 `action` 或 `reason` 返工。流程章确认本版资料齐备，无法证明外部发送、执行者身份、刻意伪造、造型审美或用户认可。发图登记是主控的具名记录，宿主如果有消息接口还应核对实发附件。用户要求停时立即停。
 
 ### 4　可选演示
 

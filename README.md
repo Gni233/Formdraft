@@ -1,10 +1,14 @@
 # Formdraft · 形稿
 
+**只有程序签发完成章，并把章随作品发给用户，才算做完。无章一律是在制品。** 只用当前工件的 `python -X utf8 cw.py deliver --work work/one --json` 取件。退出码为 0 且 `can_deliver=true` 时，必须把 `attachments` 中的完成章原图直接展示，并附同编号交付包。停止、咨询及按用户要求查看的在制图不算完成。
+
+**建前、复测两次都必须把合格测绘图逐张展示在用户会话。** 用 `show-maps --phase survey` 和 `show-maps --phase compare` 取齐 `required_images`，可分批发。先发图，再据实 `record-show`，无需用户回复。只给路径、缩略拼图、HTML 或写“已测绘”都不算。
+
 给 AI 和角色作者共用的三维角色建模工作流。从文字或获准使用的参考图出发，把造型判断落实到可修改的 Blender 工程，再用同一角色、不同视角检查结果。写实和风格化角色分别选结构。
 
 **给自己的 AI**　打开 [AGENTS.md](AGENTS.md) 和 [SKILL.md](SKILL.md)，把委托放在下面这段话后面。
 
-> 请按 Formdraft 和原委托完成新角色。先执行 cw.py next，按可用权限组织制作与独立复核。两遍独立读题后，逐项打开原创测绘图册，用本题图实测再首造。做完可编辑工程、同尺度复测和原生重读。按 status 的结果继续处理未完项。演示前先告诉我，我可以随时叫停。
+> 请按 Formdraft 和原委托完成新角色。先执行 cw.py next，按可用权限组织制作与独立复核。两遍独立读题后，逐项打开原创测绘图册，用本题图实测再首造。做完可编辑工程、同尺度复测和原生重读。建前和复测都把测绘图直接发到本会话。按 next 继续处理未完项，完成时附程序签发的原图章及同编号交付包。演示前先告诉我，我可以随时叫停。
 
 | 入口 | 用途 |
 |---|---|
@@ -27,7 +31,7 @@ python -X utf8 cw.py next --work work/one
 python -X utf8 cw.py start --work work/one --brief "为植物园设计一位成年记录员，短发，衣服可换"
 ```
 
-创建目录后按 [制作流程](PROCESS.md) 组织人手、独立读图、认领专项。`python -X utf8 cw.py examples hands` 可单独查掌背示例。`map` 在工件内生成带图层的离线测绘页，`map 专项 --compare` 用两点对齐参考、改前、改后。宿主可将 `status --json` 的退出码和 `can_finish` 作为交付条件。
+创建目录后按 [制作流程](PROCESS.md) 组织人手、独立读图、认领专项。`python -X utf8 cw.py examples hands` 可单独查掌背示例。`map` 在工件内生成带图层的离线测绘页，`map 专项 --compare` 用两点对齐参考、改前、改后。`status` 只诊断进度。只有 `deliver --json` 出件，用户可用 `verify-package --bundle <交付包>` 核对包内一致性。
 
 只想研究原生构造，可在干净进程生成独立样例。输出目录必须尚不存在。
 
@@ -39,4 +43,4 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P examples
 
 ### For agents and artists
 
-Read [AGENTS.md](AGENTS.md), [SKILL.md](SKILL.md) and [PROCESS.md](PROCESS.md). After two independent observations, open the [original annotated examples](examples/plates/README.md) returned by `next`. Measure the actual design and check `status --json` before delivery. Use UTF-8. Keep original inputs private. Build a new character from the brief, document evidence and uncertainties, deliver editable sources, and announce the optional preview before launch. Respect a stop request immediately. This is an early, unvalidated integration. See [license](LICENSE) and [third-party notices](NOTICE.md).
+Read [AGENTS.md](AGENTS.md), [SKILL.md](SKILL.md) and [PROCESS.md](PROCESS.md). After two independent observations, open the [original annotated examples](examples/plates/README.md) returned by `next`. Post all measured plates in the user conversation before building and again after comparison. Only a fresh `deliver --json` exiting 0 with `can_deliver=true` authorizes sending both the visible seal and its matching archive. Use UTF-8. Keep original inputs private. Build a new character from the brief, document evidence and uncertainties, deliver editable sources, and announce the optional preview before launch. Respect a stop request immediately. This is an early, unvalidated integration. See [license](LICENSE) and [third-party notices](NOTICE.md).

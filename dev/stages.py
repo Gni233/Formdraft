@@ -1,0 +1,242 @@
+"""Shared prerequisites, always re-evaluated from the files on disk."""
+from pathlib import Path
+import os
+import shutil
+import subprocess
+import tempfile
+
+import cw as c
+from . import guided as g, findings
+
+FORM = ('face','body')
+VIEWS = ('front','near','turn','side')
+QUESTIONS = {
+    'face': ('从额颞沿外眶下至两侧下颌和颏尖，转向区与参考是什么关系？',
+             '眼下到耳前有无台阶、短凸、反向折线？',
+             '远侧颊缘与近侧明暗是否连续？横截最宽点如何移动？',
+             '鼻前、口周、颏底至颌下如何回转？'),
+    'body': ('肩、胸侧、肋腹收束和髋展如何连续？',
+             '胸前在哪一段转入胸侧和腋前？',
+             '胸下支承怎样接入肋弓和腰侧？截面有无突变？',
+             '胸前、腹前、腰背和骨盆的深浅是否符合设计？')
+}
+
+
+def sign_survey(w,a):
+    c.require(not (w/'review.json').exists(),'已冻结首造，不能在下游改写首读。')
+    k=g.key(a.query)
+    c.require(a.by==g.crew(w)['reviewer'],'请由复核人检查本题测绘图')
+    digest=g.accepted_survey(w,k,g.scope(w)[k])
+    c.require(c.filled(a.finding),'写明独立确认的关键走向、遮挡和第一项构造取舍')
+    record=dict(part=k,reviewer=a.by,survey=digest,finding=a.finding,verdict=a.verdict)
+    c.require(a.verdict in ('adopt','reject'),'用 --verdict adopt 或 reject 给出判断')
+    g.save(w,'survey-review/'+k+'.json',record,replace=True)
+    return record
+
+
+def surveyed(w,k,item):
+    receipt=g.accepted_survey(w,k,item)
+    r=g.load(w,'survey-review/'+k+'.json')
+    c.require(r['part']==k and r['reviewer']==g.crew(w)['reviewer']
+              and r['survey']==receipt and c.filled(r['finding']) and r['verdict']=='adopt',
+              k+' 的建前造型尚未认可或测绘已改变。复查原图，执行 review-survey。')
+    return g.signature(r)
+
+
+def regions(w):
+    return [k for k in FORM if k in g.scope(w)]
+
+
+def configure(w):
+    g.local(w,'staging').mkdir(exist_ok=True)
+    setup={k:dict(object='',frame='') for k in regions(w)}
+    if 'face' in setup:
+        setup['face']['eye_z']=None
+    if setup and not (w/'forms.json').exists():
+        g.save(w,'forms.json',setup)
+
+
+def inputs(w):
+    cfg=g.load(w,'forms.json')
+    required=regions(w)
+    c.require(required and set(cfg)==set(required),'forms.json 含且只含本题必做形体 '+str(required))
+    for k,t in cfg.items():
+        g.textfields(t,'object frame',k+' 需要实际主体与解剖坐标对象')
+    return dict(model=c.digest(g.evidence(w,'staging/character.blend')),
+                config=g.signature(cfg),baseline=g.signature(g.load(w,'review.json')['baseline']))
+
+
+def run_probe(w,a,out):
+    exe=a.blender or os.environ.get('BLENDER') or shutil.which('blender')
+    c.require(exe,'用 --blender 指向本机 Blender，或设置 BLENDER')
+    command=[exe,'-b','--factory-startup','--disable-autoexec','-t','8',
+             str(g.evidence(w,'staging/character.blend')),'--python-exit-code','1',
+             '-P',str(Path(__file__).with_name('native_forms.py')),'--',
+             str(g.evidence(w,'forms.json')),str(out)]
+    result=subprocess.run(command,capture_output=True)
+    if result.returncode:
+        err=(result.stdout+result.stderr).decode('utf8','replace')
+        raise ValueError('原生形体提取失败，未开启复核。\n'+err[-1700:])
+
+
+def evidence(w,folder,src):
+    c.require(folder.startswith('evidence/forms-') and Path(folder).parent==Path('evidence'),
+              '灰模证据目录不符')
+    report=folder+'/report.json'
+    doc=g.load(w,report)
+    cfg=g.load(w,'forms.json')
+    c.require(doc['model_sha256']==src['model'] and
+              doc['config_sha256']==c.digest(g.evidence(w,'forms.json')) and
+              set(doc['regions'])==set(cfg),'灰模、对象选择与当前工程不对应')
+    files={report:c.digest(g.evidence(w,report))}
+    seen=set()
+    for k,region in doc['regions'].items():
+        views={k+'-'+v+'.png' for v in VIEWS}
+        if cfg[k].get('opposite'):
+            views|={k+'-'+v+'-opposite.png' for v in VIEWS[1:]}
+        c.require(region['selection']==cfg[k] and set(region['views'])==views
+                  and len(region['views'])==len(views) and region['triangles']>0
+                  and len(region['sections'])==95 and isinstance(region['alerts'],list),
+                  k+' 缺原生视图、截面或对象选择错误')
+        c.require(sum(bool(row['segments']) for row in region['sections'])>=48,
+                  k+' 截面大量断开，请核实主体选择和坐标')
+        for name in views:
+            rel=folder+'/'+name
+            path=g.evidence(w,rel)
+            c.require(g.pic(w,rel)==(region['size_px'],)*2 and region['size_px']>=600,
+                      k+' 灰模尺寸不符')
+            stamp=c.valid_image(path)
+            c.require(stamp not in seen and c.digest(path)==region['view_sha256'][name],
+                      k+' 灰模重复或已替换 '+name)
+            seen.add(stamp)
+            files[rel]=c.digest(path)
+    return dict(input=src,folder=folder,files=files)
+
+
+def inspect_form(w,a):
+    c.freeze(w,existing=True)
+    src=inputs(w)
+    base=g.local(w,'evidence')
+    base.mkdir(exist_ok=True)
+    out=Path(tempfile.mkdtemp(dir=base,prefix='forms-'))
+    run_probe(w,a,out)
+    c._digest.cache_clear()
+    c.freeze(w,existing=True)
+    c.require(inputs(w)==src,'提取期间工程或依据发生变化，重新提取')
+    record=evidence(w,out.relative_to(w).as_posix(),src)
+    for k in regions(w):
+        findings.open_sheet(w,k,record,findings.hotspots(w,k,record))
+    g.save(w,'evidence/forms.json',record,replace=True)
+    return dict(folder=record['folder'],parts=regions(w),next=next_form(w))
+
+
+def read_form(w):
+    rec=g.load(w,'evidence/forms.json')
+    src=inputs(w)
+    c.require(rec['input']==src and rec==evidence(w,rec['folder'],src),
+              '工程、截面或灰模已变，重新 inspect-form')
+    return rec
+
+
+def form_digest(w,k,rec):
+    return g.signature([rec,k,g.issue_list(w,k),g.crew(w)])
+
+
+def form_notes(w,k,rec):
+    r=g.load(w,rec['folder']+'/report.json')['regions'][k]
+    alerts=sorted(r['alerts'],key=lambda a:abs(a.get('turn_deg',0)),reverse=True)
+    events=findings.hotspots(w,k,rec)
+    return dict(findings=findings.name(k,rec,events) if events else None,
+                views={v:rec['folder']+'/'+k+'-'+v+'.png' for v in VIEWS},
+                questions=dict(zip(VIEWS,QUESTIONS[k])),
+                report=rec['folder']+'/report.json',alerts=len(alerts),
+                example_alerts=alerts[:2],
+                instruction='先亲看原图和四向灰模，填写 findings 所列的每个截面异常。用 --front --near --turn --side 各说明一项可见判断，用 --finding 说明截面位置、原因与取舍。--verdict reject 退回，adopt 认可。')
+
+
+def validate_notes(w,k,r,rec):
+    c.require(r['part']==k and r['reviewer']==g.crew(w)['reviewer']
+              and r['input']==form_digest(w,k,rec),k+' 灰模、审图者或反馈已变，请重新审图')
+    g.textfields(r['views'],' '.join(VIEWS),k+' 灰模')
+    c.require(len({r['views'][v].strip() for v in VIEWS})==4 and c.filled(r['finding']),
+              k+' 要有四个视角各自的判断和截面结论')
+    c.require(r['verdict'] in ('adopt','reject'),'选择 --verdict adopt 或 reject')
+
+
+def review_form(w,a):
+    c.freeze(w,existing=True)
+    k=g.key(a.query)
+    c.require(k in regions(w),'仅复核本题已有的 face 或 body')
+    rec=read_form(w)
+    receipt=dict(part=k,reviewer=a.by,input=form_digest(w,k,rec),verdict=a.verdict,
+                 finding=a.finding,views={v:getattr(a,v) for v in VIEWS})
+    validate_notes(w,k,receipt,rec)
+    if receipt['verdict']=='adopt':
+        receipt['findings']=findings.verified(w,k,rec,findings.hotspots(w,k,rec))
+    g.save(w,'forms-review/'+k+'.json',receipt,replace=True)
+    return dict(part=k,verdict=a.verdict)
+
+
+def approved(w,k,rec):
+    r=g.load(w,'forms-review/'+k+'.json')
+    validate_notes(w,k,r,rec)
+    c.require(r['verdict']=='adopt',k+' 灰模未采用。'+r['finding'])
+    c.require(r['findings']==findings.verified(w,k,rec,findings.hotspots(w,k,rec)),k+' 形体疑点复核记录已更改')
+    return g.signature(r)
+
+
+def approved_forms(w):
+    required=regions(w)
+    if not required:
+        return {}
+    rec=read_form(w)
+    return {k:approved(w,k,rec) for k in required}
+
+
+def next_form(w):
+    if not regions(w):
+        return None
+    try:
+        rec=read_form(w)
+    except g.ERRORS as e:
+        return dict(action='inspect-form',why='填 forms.json 后，从原生场景提取四向灰模与截面。'+str(e))
+    for k in regions(w):
+        try:
+            approved(w,k,rec)
+        except g.ERRORS as e:
+            return dict(action='review-form',part=k,why=str(e),inspection=form_notes(w,k,rec))
+    return None
+
+
+def level(k):
+    if k in FORM:
+        return 0
+    if k=='whole':
+        return 3
+    return 2 if k in ('skin','expression','motion') else 1
+
+
+def batches(topics):
+    for stage in range(4):
+        batch=[k for k in topics if level(k)==stage]
+        if batch:
+            yield batch
+
+
+def prior(w,k,ctx):
+    """Revalidate earlier stages and the resolutions they depend on before writing."""
+    items=g.load(w,'review.json')['items']
+    by=g.crew(w)['reviewer']
+    decisions={}
+    for batch in batches(g.scope(w)):
+        if k in batch:
+            return
+        for part in batch:
+            decisions[part]=g.reviewed(w,part,items[part],ctx,by)
+        pending,_=g.flags(w,decisions)
+        c.require(not any(f['topic'] in decisions for f in pending),'前一关仍有未解决反馈')
+    raise ValueError('当前工件没有这一项 '+k)
+
+
+def chain(w,k):
+    return {p:g.signature(g.load(w,'reviews/'+p+'.json')) for p in g.scope(w) if level(p)<level(k)}

@@ -1,5 +1,6 @@
 """Register three observations in the reference pixel frame, without mirroring."""
 import math
+from .assignments import is_arc
 from .observations import evidence_points
 
 # Use these only for uninterrupted contours. Secondary points can be disjoint.
@@ -10,11 +11,62 @@ CURVES = {
 
 
 def first_method(plate):
-    return dict(plate=plate,focus='',application='',axis=[],landmarks=[],uncertainty_px=None)
+    return dict(plate=plate,focus='',application='',axis=[],axis_names=[],witness=[],witness_name='',landmarks=[],uncertainty_px=None)
 
 
-def remeasure():
-    return {name:dict(axis=[],path=[]) for name in ('before','after')}
+PHASES = ('before','after')
+
+
+def arc_template():
+    return dict(basis='',layer='',turn=[],volume='',axis=[],landmarks=[],uncertainty_px=None)
+
+
+def profiles(p,r=None):
+    """Feed the same registration, overlay and residual code one trace at a time."""
+    main=p['method']['focus']
+    codes=[main]+[c for c,x in p['focus'].items() if c!=main and 'absent' not in x]
+    for code in codes:
+        item=p['focus'][code]
+        method=dict(p['method'],focus=code)
+        reg=item['arc'] if is_arc(code) else item.get('registration',{})
+        if item.get('source')!=p['focus'][main].get('source'):
+            for key in ('axis','witness','witness_name','axis_names','uncertainty_px'):
+                method.pop(key,None)
+        if code!=main:
+            method['landmarks']=item.get('landmarks',[])
+        for key in ('axis','landmarks','uncertainty_px','witness','witness_name','axis_names'):
+            if key in reg:
+                method[key]=reg[key]
+        excerpt=None
+        if r is not None:
+            samples=r['remeasure']
+            if code!=main:
+                group='arcs' if is_arc(code) else 'features'
+                if code not in samples.get(group,{}):
+                    raise ValueError(code+' 缺同一段的复测。请按新版 prepare 生成的 remeasure.'+group+' 填写。')
+                samples=samples[group][code]
+            excerpt={key:(samples[key].get('image') if code!=main else None) or r[key] for key in PHASES}
+            excerpt['remeasure']=samples
+        yield code,dict(p,method=method),excerpt
+
+
+def remeasure(p):
+    result={}
+    for code,one,_ in profiles(p):
+        row={name:dict(axis=[],path=[]) for name in PHASES}
+        if 'witness' in one['method']:
+            for sample in row.values():
+                sample['witness']=[]
+        if is_arc(code):
+            for sample in row.values():
+                sample['layer']=''
+        if code==p['method']['focus']:
+            result.update(row)
+        else:
+            for sample in row.values():
+                sample['image']=''
+            result.setdefault('arcs' if is_arc(code) else 'features',{})[code]=row
+    return result
 
 
 def check_axis(axis,size):
@@ -33,7 +85,7 @@ def segment_distance(a,b,p):
 
 
 def shape_type(code,item):
-    default='curve' if code in CURVES else 'points'
+    default='curve' if code in CURVES or is_arc(code) else 'points'
     kind=item.get('kind',default)
     if kind not in ('curve','points'):
         raise ValueError(code+' 的 kind 只接受 curve 或 points')
@@ -44,6 +96,14 @@ def shape_type(code,item):
 
 def trace(code,item,size):
     path=item['path']
+    if is_arc(code):
+        if shape_type(code,item)!='curve':
+            raise ValueError(code+' 只描连续可见的一段，断口另起同前缀子项')
+        if item['arc']['turn']==[] and str(item.get('occlusion','')).strip():
+            evidence_points(path,size,code,False)
+            if any(a==b for a,b in zip(path,path[1:])):
+                raise ValueError(code+' 断口旁有重复采样点')
+            return dict(unknown_turn=item['occlusion'])
     evidence_points(path,size,code,True)
     if shape_type(code,item)!='curve':
         return {}
@@ -53,7 +113,23 @@ def trace(code,item,size):
         raise ValueError(code+' 连续路径中出现重复采样点')
     errors=[segment_distance(path[i-1],path[i+1],path[i]) for i in range(1,len(path)-1)]
     worst=max(range(len(errors)),key=errors.__getitem__)
-    return dict(omit_index=worst+2,omit_error_px=round(errors[worst],4))
+    result=dict(omit_index=worst+2,omit_error_px=round(errors[worst],4))
+    if is_arc(code):
+        result.update(turn=turn_reading(code,path,item['arc']['turn']))
+    return result
+
+
+def turn_reading(code,path,turn):
+    """Author marks the transition. Report adjacent secants, never infer an ideal corner."""
+    if (not isinstance(turn,list) or len(turn)!=2 or any(type(i)!=int for i in turn)
+            or not 1<turn[0]<=turn[1]<len(path)):
+        raise ValueError(code+' 用 turn=[起号,止号] 标过渡段，点号从 1 起，两端各留邻点。遮住转折时填 [] 和 occlusion。')
+    i,j=turn[0]-1,turn[1]-1
+    def direction(n):
+        a,b=path[n:n+2]
+        return round(math.degrees(math.atan2(b[0]-a[0],b[1]-a[1])),2)
+    return dict(zone_px=[path[i],path[j]],in_deg=direction(i-1),out_deg=direction(j),
+                end_deg=direction(len(path)-2))
 
 
 def calibrate(packet,size):
@@ -64,7 +140,7 @@ def calibrate(packet,size):
     names=method['landmarks']
     if (not isinstance(names,list) or len(names)!=len(entry['path']) or
         not all(isinstance(s,str) and s.strip() for s in names) or len(set(names))!=len(names)):
-        raise ValueError(code+' 在 method.landmarks 给每个复测点一个不同的名称或站位，按路径顺序。')
+        raise ValueError(code+' 在 '+('arc' if is_arc(code) else 'method')+'.landmarks 按顺序给每站不同的名称。')
     tol=method['uncertainty_px']
     if type(tol) not in (int,float) or not math.isfinite(tol) or tol<=0:
         raise ValueError('用 uncertainty_px 写明实际读图误差，在 scale 解释分辨率和锚点依据')
@@ -88,6 +164,56 @@ def register(matrix,pts):
     return [[a*x+c*y+e,b*x+d*y+f] for x,y in pts]
 
 
+
+def reading(code,result):
+    """Describe the deviation in the reference plane; keep explanations falsifiable."""
+    q=result['uncertainty_px']
+    points=result['stations']
+    peak=max(points,key=lambda x:x['after']['distance'])
+    start=next((x for x in points if x['after']['distance']>q),None)
+    cx,cy=peak['after']['dx'],peak['after']['dy']
+    if start:
+        difficulty=f'从 {start["id"]} 开始超出读图误差。'
+    else:
+        difficulty='各实测站在本次读图误差内。'
+    direction='、'.join(name+f'{abs(d):.2f} px' for d,name in
+                    ((cx,'右' if cx>0 else '左'),(cy,'下' if cy>0 else '上')) if abs(d)>.001)
+    if not direction:
+        direction='偏移小于报告精度'
+    i=points.index(peak)
+    local=points[max(0,i-1):i+2]
+    changes=[p['id'] for p in local if p['change']>q]
+    if changes:
+        difficulty+=' 邻域退步站 '+', '.join(changes)+'。'
+    if code.startswith('head.cheek'):
+        advice='从颏底回追到外眶下方。核对转向区的入出角，再查同高横切的支撑点。正面局部外偏而小斜面出现平台时，先分开侧墙宽度和前后支撑，保护颏底。'
+    elif code.startswith(('body.bust','body.waist','body.ratio','body.shoulder')):
+        advice='对照肩袖、躯干和下段同层横宽，分开左右偏差。查看侧面与横切的前后极值。若衣缘外移而人体稳定，调整纸样和松量。'
+    elif code.startswith(('body.palm','body.thumb','body.fingers','body.forearm')):
+        advice='先对照解剖左右、掌背、拇根与食指根，换角核对甲面和轻屈，排除相机镜像和腕部旋转。'
+    elif code.startswith(('eye.','rig.lids','rig.gaze')):
+        advice='先固定眼位、头姿和视线。分别对照内外端、弧顶高与横位置，再看斜面眼白、眼睑接触和睫毛投影。'
+    elif code.startswith(('hair.','garment.','rig.attachment')):
+        advice='先比根部和接缝位置，再比中段、末端和负形。用侧背面区分前后遮挡与真实宽度，保护挂点。'
+    elif code.startswith('look.'):
+        advice='锁定光照与曝光，看相同表面上明暗界线是否移动。换光检查高光响应，区分别处遮挡、法线与材质。'
+    else:
+        advice='回看相邻两站，区分整段平移、局部走向和遮挡。换一个角度复核，再决定改构造、改镜头或保留。'
+    return dict(first_outside=start['id'] if start else None,peak=peak['id'],
+                observed=difficulty+' 最大残差在 '+peak['id']+'，相对参考向画面'+direction+'。',
+                next_check=advice)
+
+
+def check_witness(point,axis,size,code):
+    if not isinstance(point,list) or len(point)!=2 or not all(type(x) in (int,float) and math.isfinite(x) for x in point):
+        raise ValueError(code+' 需要独立校验点 witness=[x,y]')
+    if not all(0<=v<limit for v,limit in zip(point,size)):
+        raise ValueError(code+' 第三点超出图像')
+    dx,dy=(a-b for a,b in zip(*axis))
+    if abs(dx*(point[1]-axis[0][1])-dy*(point[0]-axis[0][0]))<=1.e-6:
+        raise ValueError(code+' 第三点不能与标尺共线')
+
+
 def compare(p,r,dimensions):
     method=p['method']
     code=method['focus']
@@ -95,14 +221,23 @@ def compare(p,r,dimensions):
     path=original['path']
     aligned={}
     matrices={}
-    for name in ('before','after'):
+    witnesses={}
+    for name in PHASES:
         entry=r['remeasure'][name]
+        if is_arc(code) and entry.get('layer')!=original['arc']['layer']:
+            raise ValueError(code+' '+name+' 复测须指明同一层，不能把衣缘、笔触和皮肤互换')
         size=dimensions[name]
         check_axis(entry['axis'],size)
         trace(code,dict(original,path=entry['path']),size)
         if len(entry['path'])!=len(path):
             raise ValueError(code+' 在 '+name+' 需逐点对应原图的命名站位。不能跨过遮挡补点。')
         mat=matrices[name]=transform(entry['axis'],method['axis'])
+        if 'witness' in method:
+            check_witness(entry.get('witness'),entry['axis'],size,code+' '+name)
+            residual=math.dist(register(mat,[entry['witness']])[0],method['witness'])
+            if residual>2*method['uncertainty_px']:
+                raise ValueError(f"{code} {name} 第三点偏离 {residual:.2f} px。先核对同名点、镜头和姿态，暂不归因于造型。")
+            witnesses[name]=round(residual,4)
         aligned[name]=register(mat,entry['path'])
     stations=[]
     for i,(x,y) in enumerate(path):
@@ -113,6 +248,15 @@ def compare(p,r,dimensions):
         record['change']=round(record['after']['distance']-record['before']['distance'],3)
         stations.append(record)
     threshold=method['uncertainty_px']
-    return dict(focus=code,matrices=matrices,stations=stations,uncertainty_px=threshold,
+    result=dict(focus=code,matrices=matrices,stations=stations,uncertainty_px=threshold,
                 largest=max(stations,key=lambda z:z['after']['distance'])['id'],
                 regressions=[v['id'] for v in stations if v['change']>threshold])
+    if is_arc(code):
+        arc=original['arc']
+        result.update(layer=arc['layer'],basis=arc['basis'],volume=arc['volume'])
+        result['turns']={key:turn_reading(code,line,arc['turn'])
+                         for key,line in dict(reference=path,**aligned).items()} if arc['turn'] else None
+        result['occlusion']=original.get('occlusion')
+    result['witness_px']=witnesses
+    result['reading']=reading(code,result)
+    return result

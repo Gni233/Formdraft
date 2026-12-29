@@ -12,6 +12,8 @@ TASKS = {
     'body': [
         ('body.stance','足底、膝髋、胸廓、耳点沿重力线怎样排列？'),
         ('body.shoulder','锁骨到肩峰的斜率、三角肌转向和袖窿边界分别在哪里？'),
+        ('body.bust','先立胸廓。胸前上坡从哪里转为回收，胸侧怎样绕回前腋，胸下怎样接到肋弓？'),
+        ('body.waist','从下肋走到髋展。正面两侧、侧面腹前与腰背各在何处收放，哪些深度只是假设？'),
         ('body.back','肩胛、脊沟、腰背及骨盆的正负形怎样接续？'),
         ('body.knee','大腿、膝、胫骨与小腿的转折如何在侧、正、斜面对应？'),
         ('body.foot','脚踝、脚弓、前掌与跟骨如何支承鞋底？')],
@@ -24,7 +26,7 @@ TASKS = {
         ('body.nail','甲床、指腹和指尖的方向是否互相支持？轻屈再复位。')],
     'face': [
         ('head.vault','区分发量、颅顶与额顶，正侧和横截怎样共同定头型？'),
-        ('head.cheek','从眶外到颏尖画完整颊弧，再用斜向截面塑造转面。'),
+        ('head.cheek','从外眶下方沿颊入颌，标转向区及两端走向，再看颏侧怎样收进颏底。发遮处断开。'),
         ('head.mandible','去颈查低层侧颌退出点与颏宽，检验侧影和颈根。'),
         ('head.ear','耳根、耳廓、耳甲及后皮怎样接入颅侧？'),
         ('face.ala','标鼻根、鼻尖、鼻翼转向及遮挡，不把暗孔当高度。'),
@@ -63,6 +65,29 @@ TASKS = {
         ('rig.secondary','检查发、衣、附件及邻接部件的相对运动、受限与回稳。'),
         ('rig.delivery','冷开原生和重读交换件，实测同一控制的响应与复位。')]
 }
+# Expand only the cards whose decision needs independently drawn silhouettes.
+ARCS = {
+    'head.cheek': {'left':'正视图左侧', 'right':'正视图右侧'},
+    'body.bust': {'left':'正视图左胸侧', 'right':'正视图右胸侧', 'front':'侧面胸前至胸下缘'},
+    'body.waist': {'left':'正视图左肋腹至髋', 'right':'正视图右肋腹至髋',
+                   'front':'侧面腹前至骨盆', 'back':'侧面腰背至上臀'}
+}
+
+
+def routes(items):
+    for code,question in items:
+        if code not in ARCS:
+            yield code,question
+        else:
+            for side,title in ARCS[code].items():
+                yield code+'.'+side,title+' · '+question
+
+
+def is_arc(code):
+    bits=code.split('.')
+    return len(bits)>2 and bits[2] in ARCS.get('.'.join(bits[:2]),{})
+
+
 EXTRAS = {
     'horn':(('龙角','兽角','鹿角','horns','antler'), '量角根接面、轴线、横截收尖、分岔、鳞序和前后倾。'),
     'wing':(('翅膀','翅翼','双翼','翼膜','wings','wing root'), '分可见翼膜和推定翼根，画支骨、翼尖、支承和穿衣开口。'),
