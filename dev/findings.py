@@ -14,13 +14,27 @@ def hotspots(w,k,record):
 
 def deviations(profiles):
     events={}
+    count=0
+    pending=[]
     for code,profile in profiles.items():
+        residual=[]
         for point in profile['stations']:
             if point['id'] in profile['regressions']:
-                key='D%02d'%(len(events)+1)
+                count+=1
+                key='D%02d'%count
                 events[key]=dict(focus=code,station=point['id'],before=point['before']['distance'],
                                  after=point['after']['distance'],change=point['change'],
                                  uncertainty=profile['uncertainty_px'])
+            elif point['after']['distance']>2*profile['uncertainty_px']:
+                residual.append(dict(station=point['id'],before=point['before']['distance'],
+                                     **point['after']))
+        if residual:
+            # Preserve every affected station, review each feature's remaining gap together.
+            peak=max(residual,key=lambda v:v['distance'])
+            pending.append(dict(focus=code,station=peak['station'],after=peak['distance'],
+                                uncertainty=profile['uncertainty_px'],remaining=residual))
+    for i,event in enumerate(pending,1):
+        events['G%02d'%i]=event
     return events
 
 
@@ -44,7 +58,7 @@ def verified(w,k,binding,events):
         return None
     path=name(k,binding,events)
     data=g.load(w,path)
-    c.require(data.keys()==events.keys(),path+' 要处理本版全部转向和退步站位')
+    c.require(data.keys()==events.keys(),path+' 要处理本版全部转向、退步和残留偏差')
     focus=g.packet(w,k)['focus']
     findings=set()
     for i,x in events.items():

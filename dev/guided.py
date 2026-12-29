@@ -278,7 +278,7 @@ def survey(w,k,plan_item):
         dimensions=files[focus[code]['source']]
         comparison.calibrate(one,dimensions)
         method=one['method']
-        comparison.check_witness(method.get('witness'),method['axis'],dimensions,code)
+        c.require('witness' in method,code+' 需要稳定的独立第三点 witness')
         marks=method.get('axis_names',[])
         c.require(isinstance(marks,list) and len(marks)==2 and all(c.filled(v) for v in marks)
                   and c.filled(method.get('witness_name')) and len(set(marks+[method['witness_name']]))==3,
@@ -433,6 +433,8 @@ def decision(w,k,r,context):
     for code,tracking in profiles.items():
         if tracking['regressions']:
             questions.append(code+' 这些站位比改前偏得更远，请查视角与相邻面 '+str(tracking['regressions']))
+        if tracking['outside']:
+            questions.append(code+' 改后仍偏离参考两倍读图误差以上，逐处核对 '+str(tracking['outside']))
         if is_arc(code):
             tracking['result']=r['answers'][code]['result']
             tracking['proof']=r['answers'][code]['proof']
@@ -808,7 +810,7 @@ def map_part(w,k,compare=False):
     sheet=exceptions.open_sheet(w,k,key_digest,exceptions.deviations(profiles))
     save(w,'comparison/'+k+'.json',dict(digest=key_digest,board=board),replace=True)
     return dict(file=board['file'],profiles=profiles,findings=sheet,
-                instruction='先看改前、改后与参考，再核另一视角。若列出 findings，逐站填退步原因、保护项及反证视角。')
+                instruction='先看改前、改后与参考，再核另一视角。逐项查 findings 中 D 退步和 G 残留差距。先改真实缺陷，另记反证视角与保护项取舍。')
 
 
 def issue_list(w,k=None):

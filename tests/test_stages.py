@@ -150,6 +150,24 @@ class Process(unittest.TestCase):
         with self.assertRaises(ValueError):
             findings.verified(w,'face','a',events)
 
+    def test_large_unchanged_error_requires_assessment(self):
+        self.prepared()
+        make_forms(self.w)
+        for k in ('face','body'):
+            form(self.w,k)
+        self.cli('inspect-model')
+        seed.review_data(self.w)
+        p=self.w/'review.json'
+        data=cw.read(p)
+        for stage in ('before','after'):
+            data['items']['face']['remeasure'][stage]['path'][3][0]+=11
+        cw.dump(p,data)
+        result=self.cli('map','face','--compare')
+        entries=cw.read(self.w/result['findings'])
+        self.assertEqual(list(entries),['G01'])
+        self.assertEqual(entries['G01']['measured']['after'],11)
+        self.locked('review-part','face','--by',seed.REVIEWER,'--finding','未产生退步，忽略原有偏差')
+
     def test_regressed_station_requires_another_view(self):
         self.prepared()
         make_forms(self.w)

@@ -185,7 +185,7 @@ python -X utf8 cw.py map eyes --compare --work work/one
 第一条生成 `evidence/model.json`。其余是分阶段使用的命令示例。专项依次开放形体（face、body）、构件（如 hands、eyes、hair、outfit 和特有部件）、外观与表演（skin、expression、motion）、整角（whole）。同一阶段可并行。以 `next` 的指示为准。进入下一阶段前，对本阶段各项执行 `map 专项 --compare`，逐一看图并 `review-part`、处理反馈。每个 `review.json → items → 专项` 应包含以下内容。
 
 - `before`、`after`、`other_view` 分别指向改前、改后和反证视角的独立图像。`remeasure.before` 和 `remeasure.after` 分别填写各图原坐标的 `axis`、`witness` 与 `path`，锚点方向和复测点次序必须与最初一致。工具只平移、转动、等比缩放，不能消除透视、表情和姿态差异。比较页给出叠线、逐点偏差、距离变化及偏离更远的点。转面或遮挡导致点不对应时先改用可比镜头。
-- `map 专项 --compare` 会按子项返回 `reading`。对每个超过误差且比改前更远的站位，`findings` 文件列出 D 编号，逐站填写 `cause`、`decision` 及 `counter_view`。后者必须是该专项的 `other_view` 相对路径。结论须有反证图支持，视角、遮挡和保护项取舍分别用 `projection`、`occlusion`、`tradeoff`。真实缺陷先返工。没列出文件时无需补造异常。
+- `map 专项 --compare` 会按子项返回 `reading`。`findings` 用 D 编号列出距离增加超过读图误差的站位，用 G 编号汇集各子项中其余改后距离仍超过两倍读图误差的站位。两类都要核对全部点，填写 `cause`、`decision` 及 `counter_view`。后者必须是该专项的 `other_view` 相对路径。结论须有反证图支持，视角、遮挡和保护项取舍分别用 `projection`、`occlusion`、`tradeoff`。真实缺陷先返工。没列出文件时无需补造异常。
 - `answers` 逐项沿用原来的 `control`，填写实测 `result` 和改后局部 `proof`。`response` 写变化，`protection` 写保护区复测，`challenge_result` 写反证视角，`rollback_result` 回答退回条件，`limit` 写限制。`decision` 可为 `adopt`、`revert`、`unresolved`。后两种须继续处理，不能报完整候选。若退回后决定用原版，按最终采用的实物重新比较。
 - 整角另填 `width_render`、`after_widths`，保持同尺度同层。上下反向的变化写 `width_explanation`。超出事前容限必须返工，不得改阈值或只写解释。整角的成片和反证图用 PNG。手部提交两手的锚点及掌、背、轻屈，见[字段表](dev/hand-anchors.md)。
 - 把原生冷开、交换件重读、整角使用尺寸与局部复核、换装与未决项写进 `evidence/inspection.md`。需要表情时在 `evidence/expressions.md` 写控制映射、半程、互斥、组合、实测和复位。专业复核者先打开图板，再签署可追溯的观察结果。

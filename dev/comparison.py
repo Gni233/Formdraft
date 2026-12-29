@@ -132,6 +132,27 @@ def turn_reading(code,path,turn):
                 end_deg=direction(len(path)-2))
 
 
+def check_frame(code,method,entry,where='参考'):
+    """Check spatial independence in reference pixels, after validating coordinates."""
+    axis=method['axis']
+    u=method['uncertainty_px']
+    marks=[*axis,method['witness']]
+    (x0,y0),(x1,y1),pt=marks
+    gap=abs((x1-x0)*(pt[1]-y0)-(y1-y0)*(pt[0]-x0))/math.dist(*axis)
+    if gap<=u:
+        raise ValueError(f'{code} {where} C 离 AB 直线仅 {gap:.2f} px，落在读图误差内。另选清晰、稳定、远离标尺直线的第三点。')
+    path=entry['path']
+    curve=shape_type(code,entry)=='curve'
+    for name,t in zip('ABC',marks):
+        nearest=min(math.dist(t,p) for p in path)
+        if curve and len(path)>1:
+            nearest=min(nearest,min(segment_distance(a,b,t) for a,b in zip(path,path[1:])))
+        if nearest<=u:
+            raise ValueError(f'{code} {where} 标记 {name} 距待测站或连续弧仅 {nearest:.2f} px。'
+                             '用待测点对齐会消去它的偏差，用它校验会混淆改形与相机。'
+                             '改用保护区的非共线三点。局部形状另用端点比较，不能取代独立定位。见 COMPARE.md。')
+
+
 def calibrate(packet,size):
     method=packet['method']
     code=method['focus']
@@ -144,7 +165,11 @@ def calibrate(packet,size):
     tol=method['uncertainty_px']
     if type(tol) not in (int,float) or not math.isfinite(tol) or tol<=0:
         raise ValueError('用 uncertainty_px 写明实际读图误差，在 scale 解释分辨率和锚点依据')
-    return trace(code,entry,size)
+    result=trace(code,entry,size)
+    if 'witness' in method:
+        check_witness(method['witness'],method['axis'],size,code)
+        check_frame(code,method,entry)
+    return result
 
 
 def transform(src,target):
@@ -239,6 +264,9 @@ def compare(p,r,dimensions):
                 raise ValueError(f"{code} {name} 第三点偏离 {residual:.2f} px。先核对同名点、镜头和姿态，暂不归因于造型。")
             witnesses[name]=round(residual,4)
         aligned[name]=register(mat,entry['path'])
+        if 'witness' in method:
+            sample=dict(method,witness=register(mat,[entry['witness']])[0])
+            check_frame(code,sample,dict(original,path=aligned[name]),name)
     stations=[]
     for i,(x,y) in enumerate(path):
         record={'id':method['landmarks'][i]}
@@ -249,6 +277,7 @@ def compare(p,r,dimensions):
         stations.append(record)
     threshold=method['uncertainty_px']
     result=dict(focus=code,matrices=matrices,stations=stations,uncertainty_px=threshold,
+                outside=[v['id'] for v in stations if v['after']['distance']>2*threshold],
                 largest=max(stations,key=lambda z:z['after']['distance'])['id'],
                 regressions=[v['id'] for v in stations if v['change']>threshold])
     if is_arc(code):
