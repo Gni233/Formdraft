@@ -1,5 +1,6 @@
 """First-build obligations. Keys describe regions, not file counts or style scores."""
 import csv
+import re
 from pathlib import Path
 
 # Each line has one question that changes the first construction decision.
@@ -89,16 +90,40 @@ def is_arc(code):
 
 
 EXTRAS = {
-    'horn':(('龙角','兽角','鹿角','horns','antler'), '量角根接面、轴线、横截收尖、分岔、鳞序和前后倾。'),
-    'wing':(('翅膀','翅翼','双翼','翼膜','wings','wing root'), '分可见翼膜和推定翼根，画支骨、翼尖、支承和穿衣开口。'),
-    'tail':(('尾巴','尾鳍','尾根','龙尾','长尾','尾弯','尾口','tail'), '画尾轴、逐站截面、腹背滚转、鳞列、末端、根部承托及穿衣口。'),
+    'horn':(('龙角','兽角','鹿角','horn','horns','antler','antlers'), '量角根接面、轴线、横截收尖、分岔、鳞序和前后倾。'),
+    'wing':(('翅膀','翅翼','双翼','翼膜','wing','wings'), '分可见翼膜和推定翼根，画支骨、翼尖、支承和穿衣开口。'),
+    'tail':(('尾巴','尾鳍','尾根','龙尾','兽尾','猫尾','狐尾','狼尾巴','鱼尾鳍','长尾','尾弯','尾口','tail','tails'),
+            '从根部核实归属。若为身体附肢，画尾轴、截面、滚转、末端、关节承托与穿衣口。毛束、鳞列按所见分别记录。'),
     'badge':(('纹章','徽章','标志','编结','绳结','徽记','logo','emblem'),'按身份辨识度分解线股、负形、前后遮挡和附件固定。')
 }
 
 
+def _term(text,word):
+    if word.isascii():
+        return re.search(r'(?<![a-z])'+re.escape(word)+r'(?![a-z])',text) is not None
+    return word in text
+
+
 def propose(brief):
-    s = brief.lower()
-    return {k:[('custom.'+k,q)] for k,(terms,q) in EXTRAS.items() if any(t in s for t in terms)}
+    """Give a cue a host before assigning anatomy. Keep unrelated clauses separate."""
+    s=brief.lower()
+    result={k:[('custom.'+k,q)] for k,(terms,q) in EXTRAS.items()
+            if k!='tail' and any(_term(s,t) for t in terms)}
+    terms,question=EXTRAS['tail']
+    for clause in re.split(r'[。；！？，,;!?\n.]',s):
+        clause=re.sub(r'(?:眼|眉|发|辫|马|睫|笔|线|袖)尾(?:巴|弯|根|口)?|'
+                      r'\b(?:pony|pig|twin)[ -]tails?\b','',clause)
+        if not any(_term(clause,t) for t in terms):
+            continue
+        garment=re.search(r'缎带|丝带|飘带|系带|腰带|腰封|蝴蝶结|裙摆|流苏|垂穗|披风|'
+                          r'\b(?:ribbon|bow|sash|streamer|coat|scarf)\b',clause)
+        anatomy=re.search(r'龙尾|兽尾|猫尾|狐尾|尾鳍|尾椎|鳞片|毛茸茸|长尾[猫狐龙兽]|'
+                          r'\b(?:dragon|fox|cat|furred|fluffy|scaly)\b',clause)
+        if garment and not anatomy:
+            result['streamer']=[('custom.streamer','先核对长尾的根部归属。布饰量挂点、折返、双边宽度、层序和末端走势，换角确认与衣身的间隙。若证据指向身体附肢，另列尾轴与关节。')]
+        else:
+            result['tail']=[('custom.tail',question)]
+    return result
 
 
 def cards():
